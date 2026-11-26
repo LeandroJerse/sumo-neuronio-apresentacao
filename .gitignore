@@ -1,0 +1,7 @@
+# Local design/process notes (not part of the published site)
+.impeccable/
+PRODUCT.md
+node_modules/
+*.log
+DESIGN.md
+.playwright-mcp/

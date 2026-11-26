@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sumô × Neurônio — como a IA prevê seu próximo golpe</title>
+<meta name="description" content="Apresentação interativa sobre a rede neural (MLP 26 → 64 → 64 → 64 → 3) do jogo Sumô × Neurônio: entradas, neurônio, ativação, softmax, decisão, dados, entropia cruzada, retropropagação, Muon/AdamW e limitações.">
+<meta name="theme-color" content="#12101c">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/deck.css">
+<script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ataque" viewBox="0 0 24 24"><path d="M2 8h6M1.5 12h7M2 16h6"/><circle cx="16" cy="12" r="5.5"/></symbol>
+  <symbol id="i-defesa" viewBox="0 0 24 24"><path d="M12 2.5l7.5 3v5.5c0 5-3.6 8.4-7.5 10.5C8.1 19.4 4.5 16 4.5 11V5.5z"/><path d="M12 7v10"/></symbol>
+  <symbol id="i-agarrao" viewBox="0 0 24 24"><path d="M6.5 3v7.5a3.5 3.5 0 0 0 7 0V8"/><path d="M17.5 21v-7.5a3.5 3.5 0 0 0-7 0V16"/></symbol>
+  <symbol id="i-nenhum" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3.2"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-step" viewBox="0 0 24 24"><path d="M5 5.5v13l9-6.5zM18 5v14"/></symbol>
+  <symbol id="i-stepback" viewBox="0 0 24 24"><path d="M19 5.5v13l-9-6.5zM6 5v14"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5c3-1.5 6-1.5 9 .5v14c-3-2-6-2-9-.5zM21 5.5c-3-1.5-6-1.5-9 .5v14c3-2 6-2 9-.5z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r=".9"/><circle cx="15.5" cy="15.5" r=".9"/><circle cx="12" cy="12" r=".9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.7-.8 1.2v.9"/><circle cx="12" cy="17" r=".6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S3 15 3 8.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 9 1.8C21 15 12 20.5 12 20.5z"/></symbol>
+</svg>
+
+<a class="sr-only" href="#deck">Ir para a apresentação</a>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="wordmark">Sumô × Neurônio <span>· a rede por dentro</span></div>
+    <div class="badge" id="badge" aria-hidden="true">SLIDE 1 / 25</div>
+    <nav class="tools" aria-label="Ferramentas da apresentação">
+      <button class="tbtn" id="btn-toc" type="button" aria-haspopup="dialog"><svg class="icon"><use href="#i-list"/></svg><span class="lbl">Sumário</span> <kbd>T</kbd></button>
+      <button class="tbtn" id="btn-notes" type="button" aria-pressed="false" aria-controls="notes"><svg class="icon"><use href="#i-notes"/></svg><span class="lbl">Notas</span> <kbd>N</kbd></button>
+      <button class="tbtn" id="btn-study" type="button" aria-pressed="false"><svg class="icon"><use href="#i-book"/></svg><span class="lbl">Estudo</span> <kbd>E</kbd></button>
+      <button class="tbtn" id="btn-full" type="button"><svg class="icon"><use href="#i-expand"/></svg><span class="lbl">Tela cheia</span> <kbd>F</kbd></button>
+      <button class="tbtn" id="btn-help" type="button" aria-haspopup="dialog" aria-label="Atalhos de teclado"><svg class="icon"><use href="#i-help"/></svg></button>
+    </nav>
+  </header>
+
+  <main class="viewport" id="deck" tabindex="-1">
+    <div class="stage" id="stage">
+
+<!-- =============================== 1 =============================== -->
+<section class="slide" data-title="Sumô × Neurônio: como a IA prevê seu próximo golpe">
+  <div class="hero">
+    <div>
+      <h1>Sumô <span class="x">×</span><br>Neurônio</h1>
+      <p class="sub">Como a IA prevê o seu próximo golpe</p>
+      <div class="meta">
+        <span><strong>Leandro</strong> · Inteligência Computacional</span>
+        <span>Uma MLP de <strong>10.243</strong> parâmetros, treinada com PyTorch</span>
+      </div>
+    </div>
+    <figure class="shot">
+      <img src="assets/game/menu.webp" width="1280" height="720" alt="Menu inicial do jogo: título SUMÔ × NEURÔNIO em dourado, dois lutadores de sumô (faixa azul à esquerda, vermelha à direita) e os botões Lutar, Treinar neurônio e Sair.">
+      <figcaption><span class="tag real">Captura real</span> Menu inicial, desenhado pelo próprio código Pygame do jogo.</figcaption>
+    </figure>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>“Nosso jogo usa uma rede neural do tipo perceptron multicamadas para prever o próximo golpe do jogador. A entrada possui 26 características: os três últimos golpes de cada lado, codificados em one-hot, e as vidas normalizadas.</p>
+    <p>A rede tem três camadas ocultas de 64 neurônios, com ativação tangente hiperbólica multiplicada por 0,5, e uma saída de três logits, um para cada golpe. Ao todo, são 10.243 parâmetros treináveis.</p>
+    <p>O treinamento é supervisionado: cada exemplo associa o estado anterior da rodada ao golpe que o jogador realmente realizou. A perda é entropia cruzada; os gradientes são calculados por retropropagação; e a atualização combina Muon nos pesos ocultos com AdamW na saída e nos vieses.</p>
+    <p>Na partida, aplicamos softmax, sorteamos uma previsão e usamos uma regra fixa para escolher o golpe que vence essa previsão. A IA decide antes da entrada atual do jogador. Os exemplos ficam registrados e a rede é retreinada periodicamente.”</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Embora o jogo chame a IA de “neurônio”, trata-se de uma rede inteira (MLP). O nome é informal e vem da interface.</p>
+      <p>As imagens desta apresentação foram renderizadas pelo código do jogo (detalhes no apêndice A5).</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 2 =============================== -->
+<section class="slide" data-title="O desafio: prever uma escolha humana">
+  <h2>O desafio: prever uma <em>escolha humana</em></h2>
+  <div class="cols cols-7-5">
+    <div class="stack" style="gap:36px">
+      <p class="big-q">Dado o que já aconteceu, qual golpe o jogador vai escolher <em>agora</em>?</p>
+      <div class="row" style="gap:18px;flex-wrap:wrap">
+        <div class="panel tight"><span class="mono muted">0 =</span> <span class="mv ataque">Ataque</span></div>
+        <div class="panel tight"><span class="mono muted">1 =</span> <span class="mv defesa">Defesa</span></div>
+        <div class="panel tight"><span class="mono muted">2 =</span> <span class="mv agarrao">Agarrão</span></div>
+      </div>
+      <p class="lead">Classificação supervisionada em três classes. A rede estima probabilidades; uma <strong>regra fixa</strong> transforma a previsão em jogada.</p>
+    </div>
+    <figure class="shot" style="align-self:center">
+      <img src="assets/game/round.webp" width="1280" height="720" loading="lazy" alt="Rodada 4 aguardando a escolha: painéis de vidas de VOCÊ (7 corações) e NEURÔNIO (10 corações) no topo; cartões Ataque (A), Defesa (S) e Agarrão (D) embaixo.">
+      <figcaption><span class="tag real">Captura real</span> Rodada esperando a escolha: vidas no topo, golpes <kbd class="k">A</kbd> <kbd class="k">S</kbd> <kbd class="k">D</kbd> embaixo.</figcaption>
+    </figure>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>O jogador escolhe um de três golpes por rodada. A pergunta que a rede responde é: com base no que já aconteceu, qual golpe o humano vai escolher agora?</p>
+    <p>É classificação supervisionada em três classes, na ordem do código: 0 = ataque, 1 = defesa, 2 = agarrão.</p>
+    <p>Importante separar duas coisas desde já: a rede <em>prevê</em> o golpe humano; quem escolhe o golpe da IA é uma regra programada que vence essa previsão.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Não é aprendizado por reforço: não há recompensa acumulada sendo otimizada e a rede não aprende diretamente “a melhor ação da IA”. O alvo de cada exemplo é a ação humana observada (<code>acao_jogador</code>), não o vencedor da rodada.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 3 =============================== -->
+<section class="slide" data-title="Regras do combate">
+  <h2>Regras do combate: um ciclo <em>sem golpe dominante</em></h2>
+  <div class="stepper cols cols-5-7" data-stepper="cycle" data-primary>
+    <div class="stack" style="justify-content:space-between">
+      <svg class="cycle" viewBox="0 0 600 520" role="img" aria-labelledby="cyc-t">
+        <title id="cyc-t">Ciclo: ataque vence agarrão, agarrão vence defesa, defesa vence ataque.</title>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+        </defs>
+        <path class="arc" data-at="1 4" d="M352 140 L455 330" marker-end="url(#ah)"/>
+        <path class="arc" data-at="2 4" d="M425 430 L175 430" marker-end="url(#ah)"/>
+        <path class="arc" data-at="3 4" d="M145 330 L248 140" marker-end="url(#ah)"/>
+        <text class="vence" x="440" y="225">vence</text>
+        <text class="vence" x="300" y="468" text-anchor="middle">vence</text>
+        <text class="vence" x="105" y="225">vence</text>
+        <g transform="translate(300 90)"><circle r="78" fill="#2c2028" stroke="#ff8c5a" stroke-width="4"/><use href="#i-ataque" x="-22" y="-44" width="44" height="44" stroke="#ff8c5a" fill="none" stroke-width="2.2"/><text y="34" text-anchor="middle" fill="#ff8c5a" font-size="34">Ataque</text></g>
+        <g transform="translate(495 410)"><circle r="78" fill="#2c2028" stroke="#c896ff" stroke-width="4"/><use href="#i-agarrao" x="-22" y="-44" width="44" height="44" stroke="#c896ff" fill="none" stroke-width="2.2"/><text y="34" text-anchor="middle" fill="#c896ff" font-size="34">Agarrão</text></g>
+        <g transform="translate(105 410)"><circle r="78" fill="#2c2028" stroke="#82deff" stroke-width="4"/><use href="#i-defesa" x="-22" y="-44" width="44" height="44" stroke="#82deff" fill="none" stroke-width="2.2"/><text y="34" text-anchor="middle" fill="#82deff" font-size="34">Defesa</text></g>
+      </svg>
+      <ul class="dots small">
+        <li>Golpes iguais empatam: ninguém perde vida.</li>
+        <li>Cada lado começa com <strong>10 vidas</strong>; quem perde a rodada perde 1.</li>
+        <li>A partida termina quando um lado chega a zero.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div style="position:relative;aspect-ratio:16/9">
+        <figure class="shot swap" data-at="0 1 4" style="position:absolute;inset:0"><img src="assets/game/attack.webp" width="1280" height="720" loading="lazy" alt="Você joga Ataque, o neurônio joga Agarrão: legenda Tapa certeiro! Ataque interrompe o agarrão. Painel inferior: O neurônio esperava Ataque 19%, Defesa 33%, Agarrão 49%."></figure>
+        <figure class="shot swap" data-at="2" style="position:absolute;inset:0"><img src="assets/game/grab.webp" width="1280" height="720" loading="lazy" alt="Você joga Agarrão, o neurônio joga Defesa: legenda Arremesso! Agarrão desmonta a defesa; o lutador vermelho cai."></figure>
+        <figure class="shot swap" data-at="3" style="position:absolute;inset:0"><img src="assets/game/defense.webp" width="1280" height="720" loading="lazy" alt="Você joga Defesa, o neurônio joga Ataque: legenda Bloqueio e contra-empurrão! Defesa anula o ataque."></figure>
+      </div>
+      <p class="tiny muted"><span class="tag real">Capturas reais</span> Rodadas jogadas por um script de captura; o painel “O neurônio esperava” mostra probabilidades reais do modelo daquele momento (treinado só com dados sintéticos).</p>
+      <div class="stepper-bar" data-bar></div>
+    </div>
+    <ol class="step-captions">
+      <li>Três golpes, nenhum vence todos.</li>
+      <li><span class="mv ataque">Ataque</span> vence <span class="mv agarrao">Agarrão</span>: “Tapa certeiro!”</li>
+      <li><span class="mv agarrao">Agarrão</span> vence <span class="mv defesa">Defesa</span>: “Arremesso!”</li>
+      <li><span class="mv defesa">Defesa</span> vence <span class="mv ataque">Ataque</span>: “Bloqueio!”</li>
+      <li>O ciclo fecha: prever o golpe humano é o que dá vantagem.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Ataque vence agarrão, agarrão vence defesa, defesa vence ataque. Como em pedra-papel-tesoura, nenhum golpe é dominante: sem informação sobre o adversário, nenhum golpe é melhor que os outros.</p>
+    <p>Por isso a vantagem da IA só pode vir de prever o jogador. As três capturas mostram cada vitória do ciclo.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>No código (<code>regras.py</code>), <code>_BEATS</code> mapeia cada golpe ao que ele vence, e <code>counter(a)</code> devolve o golpe que vence <code>a</code>. <code>round_result()</code> devolve <code>"jogador"</code>, <code>"ia"</code> ou <code>"empate"</code>.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 4 =============================== -->
+<section class="slide" data-title="Visão geral do sistema">
+  <h2>Visão geral: da memória da partida ao <em>contra-golpe</em></h2>
+  <div class="stepper stack grow" data-stepper="pipeline" data-primary style="gap:30px">
+    <div class="flow">
+      <div class="box" data-at="1"><b>Contexto anterior</b><span class="small">3 golpes de cada lado + vidas</span><span class="tag code" style="align-self:flex-start">RoundContext</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="2"><b>26 números</b><span class="small">one-hot + vidas / 10</span><span class="tag code" style="align-self:flex-start">encode()</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="3"><b>MLP</b><span class="small">26 → 64 → 64 → 64 → 3</span><span class="tag learned" style="align-self:flex-start">aprendido</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="4"><b>Softmax</b><span class="small">P(golpe humano)</span><span class="tag code" style="align-self:flex-start">predict_proba()</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="5"><b>Sorteio</b><span class="small">uma previsão, ponderada</span><span class="tag rule" style="align-self:flex-start">programado</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="6"><b>counter()</b><span class="small">golpe que vence a previsão</span><span class="tag rule" style="align-self:flex-start">programado</span></div>
+    </div>
+    <div class="panel" style="display:flex;gap:28px;align-items:center">
+      <p class="lead" style="max-width:none;flex:1" data-from="7">Só depois disso o jogo lê a tecla do jogador, resolve a rodada e grava o exemplo <span class="mono gold">(contexto, golpe humano)</span> para treinos futuros.</p>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>Seis etapas por rodada. Só uma delas é aprendida.</li>
+      <li>O contexto contém apenas rodadas já jogadas e as vidas atuais.</li>
+      <li>O contexto vira um vetor de 26 números.</li>
+      <li>A rede (a parte aprendida) produz três pontuações, os logits.</li>
+      <li>Softmax transforma os logits em probabilidades dos golpes humanos.</li>
+      <li>O jogo sorteia uma previsão com esses pesos (não usa argmax).</li>
+      <li>Uma regra fixa joga o golpe que vence a previsão sorteada.</li>
+      <li>A IA já decidiu; agora a rodada acontece e vira dado de treino.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Este é o mapa da apresentação. Contexto vira 26 números, a rede produz probabilidades, o jogo sorteia uma previsão e aplica o contra-golpe.</p>
+    <p>Notem as etiquetas: só a MLP é <em>aprendida</em>. Sorteio e contra-golpe são <em>programados</em>. A rede não escolhe a jogada da IA; ela estima o que o humano fará.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Funções envolvidas: <code>Match.context()</code>, <code>encode()</code>, <code>MLP.forward()</code>, <code>predict_proba()</code> (softmax), <code>choose_ai_action()</code> (sorteio com <code>rng.choices</code>) e <code>counter()</code>. Tudo isso roda em <code>enter_choosing()</code>, antes de <code>on_choose()</code> receber a tecla.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 5 =============================== -->
+<section class="slide" data-title="O que a rede consegue observar">
+  <h2>O que a rede consegue <em>observar</em></h2>
+  <div class="cols cols-7-5">
+    <div class="stack" style="gap:22px">
+      <div class="panel">
+        <div class="stack" style="gap:16px">
+          <div class="row" style="align-items:center;gap:14px">
+            <span class="side-j" style="width:150px">Você</span>
+            <span class="panel tight mono small">t−1</span><span class="panel tight mono small">t−2</span><span class="panel tight mono small">t−3</span>
+            <span class="small" style="margin-left:12px;color:var(--player-ink)"><svg class="icon" style="vertical-align:-3px"><use href="#i-heart"/></svg> vidas / 10</span>
+          </div>
+          <div class="row" style="align-items:center;gap:14px">
+            <span class="side-ia" style="width:150px">Neurônio</span>
+            <span class="panel tight mono small">t−1</span><span class="panel tight mono small">t−2</span><span class="panel tight mono small">t−3</span>
+            <span class="small" style="margin-left:12px;color:var(--ai-ink)"><svg class="icon" style="vertical-align:-3px"><use href="#i-heart"/></svg> vidas / 10</span>
+          </div>
+          <div class="row" style="align-items:center;gap:14px">
+            <span class="muted" style="width:150px">Rodada atual</span>
+            <span class="panel tight small" style="border-style:dashed;text-decoration:line-through;color:var(--muted)">golpe que o jogador ainda vai escolher</span>
+          </div>
+        </div>
+      </div>
+      <pre class="code"><span class="k">@dataclass</span>(frozen=<span class="k">True</span>)
+<span class="k">class</span> <span class="f">RoundContext</span>:
+    <span class="s">"""Everything known BEFORE a round is played
+    (never the current actions)."""</span>
+    player_last: tuple[str, str, str]  <span class="c"># most recent first</span>
+    ai_last: tuple[str, str, str]
+    player_lives: int
+    ai_lives: int</pre>
+      <p class="src"><code>sumo/regras.py</code>, linhas 42–48</p>
+    </div>
+    <div class="stack">
+      <h3>Entra na rede</h3>
+      <ul class="dots small">
+        <li>Os 3 últimos golpes humanos, do mais recente ao mais antigo.</li>
+        <li>Os 3 últimos golpes da IA, na mesma ordem.</li>
+        <li>As vidas dos dois lados.</li>
+      </ul>
+      <h3 style="margin-top:14px">Fica de fora</h3>
+      <ul class="dots small">
+        <li>O golpe da rodada atual.</li>
+        <li>Imagens, animações, teclas, tempo de reação.</li>
+        <li>Rodadas mais antigas que t−3: não há estado recorrente.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A rede não vê a tela. Ela recebe um objeto estruturado, <code>RoundContext</code>, com o que se sabe <em>antes</em> da rodada: três golpes de cada lado, mais recente primeiro, e as vidas.</p>
+    <p>O golpe atual nunca está aí: ele só existe depois que a IA já decidiu.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>A “memória” é explícita: a janela das três últimas rodadas entra como característica. A arquitetura é feedforward, sem estado recorrente entre chamadas. Padrões de longo prazo só aparecem indiretamente, através do que os pesos aprenderam com muitos exemplos.</p>
+      <p><code>_last()</code> inverte o histórico (mais recente primeiro) e completa com <code>"nenhum"</code> até três posições.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 6 =============================== -->
+<section class="slide" data-title="Transformando golpes em números">
+  <h2>Transformando golpes em números: <em>one-hot</em></h2>
+  <div class="cols cols-7-5" data-demo="onehot">
+    <div class="stack" style="gap:30px">
+      <fieldset class="seg" aria-describedby="oh-out">
+        <legend>Escolha uma categoria</legend>
+        <label><input type="radio" name="oh" value="ataque"><span class="ataque"><svg class="icon"><use href="#i-ataque"/></svg>Ataque</span></label>
+        <label><input type="radio" name="oh" value="defesa" checked><span class="defesa"><svg class="icon"><use href="#i-defesa"/></svg>Defesa</span></label>
+        <label><input type="radio" name="oh" value="agarrao"><span class="agarrao"><svg class="icon"><use href="#i-agarrao"/></svg>Agarrão</span></label>
+        <label><input type="radio" name="oh" value="nenhum"><span class="nenhum"><svg class="icon"><use href="#i-nenhum"/></svg>Nenhum</span></label>
+      </fieldset>
+      <div class="panel" style="padding:34px 30px">
+        <div class="row" style="gap:16px;align-items:flex-end" data-oh-cells></div>
+      </div>
+      <pre class="code" id="oh-out" aria-live="polite" data-oh-code>_one_hot("defesa")  →  [0, 1, 0, 0]</pre>
+      <p class="small muted">Ordem fixa das posições: <span class="mono">[ataque, defesa, agarrao, nenhum]</span> (<code>SLOTS</code> em <code>neuronio.py</code>).</p>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h3>Por que não 1, 2, 3?</h3>
+        <p class="small">Com rótulos numéricos, a rede leria “defesa = 2” como o meio do caminho entre ataque e agarrão, e agarrão como “maior”. Essa ordem não existe: o ciclo não tem começo.</p>
+        <p class="small" style="margin-top:12px">No one-hot, todos os pares de golpes ficam à mesma distância (√2).</p>
+      </div>
+      <div class="panel">
+        <h3>Para que serve “nenhum”?</h3>
+        <p class="small">Preenche rodadas que ainda não existem. No início da partida, os seis blocos valem “nenhum”, e a rede consegue distinguir começo de partida de um histórico com golpes efetivos.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Cada golpe vira um vetor de quatro posições com um único 1. A quarta posição, “nenhum”, representa rodadas que ainda não aconteceram.</p>
+    <p>Se usássemos 1, 2 e 3, a rede trataria as categorias como quantidades: agarrão seria “três vezes” ataque. One-hot evita essa ordem e essas distâncias artificiais.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <pre class="code">def _one_hot(action: str) -> list[float]:
+    return [1.0 if action == slot else 0.0
+            for slot in SLOTS]</pre>
+      <p>Com one-hot, o peso que multiplica cada posição funciona como um valor aprendido por categoria: só o peso da posição ativa contribui para a soma.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 7 =============================== -->
+<section class="slide" data-title="De onde vêm as 26 entradas">
+  <h2>De onde vêm as <em>26 entradas</em></h2>
+  <div class="cols cols-4-8" data-demo="encoder">
+    <div class="stack" style="gap:18px">
+      <fieldset class="seg" data-enc-rounds>
+        <legend>Rodadas já jogadas nesta partida</legend>
+        <label><input type="radio" name="enc-r" value="0"><span>0</span></label>
+        <label><input type="radio" name="enc-r" value="1"><span>1</span></label>
+        <label><input type="radio" name="enc-r" value="2" checked><span>2</span></label>
+        <label><input type="radio" name="enc-r" value="3"><span>3 ou mais</span></label>
+      </fieldset>
+      <div class="panel tight stack" style="gap:10px" data-enc-side="player">
+        <span class="side-j small">Você (mais recente primeiro)</span>
+        <div class="row" style="gap:8px" data-enc-selects></div>
+      </div>
+      <div class="panel tight stack" style="gap:10px" data-enc-side="ai">
+        <span class="side-ia small">Neurônio (mais recente primeiro)</span>
+        <div class="row" style="gap:8px" data-enc-selects></div>
+      </div>
+      <div class="row" style="gap:18px">
+        <label class="field grow">Vidas: você <output data-enc-out="pl">10</output><input type="range" min="1" max="10" step="1" value="10" data-enc-life="pl"></label>
+        <label class="field grow">Vidas: IA <output data-enc-out="ai">8</output><input type="range" min="1" max="10" step="1" value="8" data-enc-life="ai"></label>
+      </div>
+      <p class="tiny muted" data-enc-note aria-live="polite"></p>
+    </div>
+    <div class="stack" style="gap:20px">
+      <div class="panel" style="padding-top:34px"><div class="stack" style="gap:30px" data-enc-vec></div></div>
+      <pre class="code" data-enc-code aria-live="polite"></pre>
+      <div class="formula tex display">3\times4 \;+\; 3\times4 \;+\; 2 \;=\; 26</div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>São seis blocos de quatro posições, três para o humano e três para a IA, sempre do mais recente para o mais antigo, mais duas vidas divididas por 10. Total: 26.</p>
+    <p>Na demonstração, mudem o histórico: cada bloco se acende na posição do golpe. Os números pequenos acima de cada célula são os índices Python.</p>
+    <p>Com até duas rodadas jogadas, as vidas não são livres: elas decorrem do histórico (a demonstração calcula). Com três ou mais, as rodadas anteriores não aparecem e as vidas podem ser ajustadas.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Índices: 0–3 último golpe humano; 4–7 penúltimo; 8–11 antepenúltimo; 12–15 último da IA; 16–19 penúltimo; 20–23 antepenúltimo; 24 vidas humanas/10; 25 vidas IA/10.</p>
+      <p>Não há padronização por média e desvio: as entradas já são indicadores 0/1 ou frações em (0; 1].</p>
+      <p>O exemplo do roteiro original (humano: ataque, defesa, nenhum; IA: agarrão, ataque, nenhum; vidas 8 e 7) é didático: com duas rodadas jogadas, perder cinco vidas é impossível. Aplicando as regras a esse histórico, as vidas seriam 10 e 8, que é o padrão da demonstração. O vetor de 8/7 continua válido para <code>encode()</code>; basta escolher “3 ou mais”.</p>
+      <p><code>row_to_example()</code> reconstrói o contexto de uma linha do CSV e usa <code>ACTIONS.index(row["acao_jogador"])</code> como alvo.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 8 =============================== -->
+<section class="slide" data-title="Anatomia de um neurônio">
+  <h2>Anatomia de um <em>neurônio</em></h2>
+  <div class="stepper stack grow" data-stepper="anatomy" data-primary style="gap:24px">
+    <svg class="chart" viewBox="0 0 1440 430" role="img" aria-labelledby="anat-t" style="max-height:430px">
+      <title id="anat-t">Neurônio j: entradas x1 a xn multiplicadas por pesos, somadas ao viés, passadas por 0,5 tanh, gerando h j.</title>
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#bcab97"/></marker></defs>
+      <g data-from="0">
+        <circle cx="90" cy="80" r="40" fill="#2c2028" stroke="#bcab97" stroke-width="3"/><text x="90" y="90" text-anchor="middle" class="lbl" style="font-size:28px">x₁</text>
+        <circle cx="90" cy="210" r="40" fill="#2c2028" stroke="#bcab97" stroke-width="3"/><text x="90" y="220" text-anchor="middle" class="lbl" style="font-size:28px">x₂</text>
+        <text x="90" y="290" text-anchor="middle" class="tick" style="font-size:34px">⋮</text>
+        <circle cx="90" cy="360" r="40" fill="#2c2028" stroke="#bcab97" stroke-width="3"/><text x="90" y="370" text-anchor="middle" class="lbl" style="font-size:28px">xₙ</text>
+      </g>
+      <g data-from="1">
+        <path d="M130 80H300" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/><path d="M130 210H300" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/><path d="M130 360H300" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/>
+        <rect x="310" y="50" width="170" height="60" rx="12" fill="#2c2028" stroke="#eeba56" stroke-width="2.5"/><text x="395" y="90" text-anchor="middle" class="lbl" style="font-size:26px">× wⱼ₁</text>
+        <rect x="310" y="180" width="170" height="60" rx="12" fill="#2c2028" stroke="#eeba56" stroke-width="2.5"/><text x="395" y="220" text-anchor="middle" class="lbl" style="font-size:26px">× wⱼ₂</text>
+        <rect x="310" y="330" width="170" height="60" rx="12" fill="#2c2028" stroke="#eeba56" stroke-width="2.5"/><text x="395" y="370" text-anchor="middle" class="lbl" style="font-size:26px">× wⱼₙ</text>
+      </g>
+      <g data-from="2">
+        <path d="M480 80L640 192" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/><path d="M480 210H630" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/><path d="M480 360L640 236" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/>
+        <circle cx="700" cy="214" r="62" fill="#2c2028" stroke="#f6ecd6" stroke-width="3"/><text x="700" y="232" text-anchor="middle" class="lbl" style="font-size:54px">Σ</text>
+      </g>
+      <g data-from="3">
+        <rect x="610" y="330" width="180" height="60" rx="12" fill="#2c2028" stroke="#82deff" stroke-width="2.5" stroke-dasharray="7 5"/><text x="700" y="370" text-anchor="middle" class="lbl" style="font-size:26px">viés bⱼ</text>
+        <path d="M700 330V284" stroke="#82deff" stroke-width="2.5" marker-end="url(#ah2)"/>
+        <path d="M762 214H880" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/>
+        <text x="822" y="196" text-anchor="middle" class="lbl" style="font-size:28px">zⱼ</text>
+      </g>
+      <g data-from="4">
+        <rect x="890" y="164" width="240" height="100" rx="14" fill="#2c2028" stroke="#eeba56" stroke-width="3"/>
+        <text x="1010" y="226" text-anchor="middle" class="lbl" style="font-size:34px">0,5·tanh</text>
+        <path d="M1130 214H1250" stroke="#bcab97" stroke-width="2.5" marker-end="url(#ah2)"/>
+        <circle cx="1310" cy="214" r="48" fill="#eeba56"/><text x="1310" y="226" text-anchor="middle" font-size="32" fill="#1c1414" font-weight="700">hⱼ</text>
+      </g>
+    </svg>
+    <div class="row" style="gap:48px;align-items:center">
+      <div class="formula tex display" style="flex:1">z_j=\sum_{i=1}^{n} w_{ji}\,x_i+b_j \qquad h_j=0{,}5\,\tanh(z_j)</div>
+      <div class="stack small" style="gap:8px;min-width:420px">
+        <span><span class="tag learned">treináveis</span> pesos <span class="tex">w_{ji}</span> e viés <span class="tex">b_j</span></span>
+        <span><span class="tag code">fixa</span> a função de ativação</span>
+      </div>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>Entradas <span class="tex">x_i</span>: saídas da camada anterior (26 na 1ª camada, 64 nas demais).</li>
+      <li>Cada entrada é multiplicada por seu peso <span class="tex">w_{ji}</span>, aprendido no treino.</li>
+      <li>Os produtos são somados.</li>
+      <li>O viés <span class="tex">b_j</span> desloca a soma: o resultado é a pré-ativação <span class="tex">z_j</span>.</li>
+      <li>A ativação fixa <span class="tex">0{,}5\tanh</span> produz <span class="tex">h_j</span>, enviado à camada seguinte.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Um neurônio faz duas coisas: uma soma ponderada com viés e uma ativação.</p>
+    <p>O peso diz quanto e em que sentido cada entrada influencia; o viés permite responder mesmo com entradas zero. Pesos e viés são aprendidos; a função de ativação é fixa.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <ul>
+        <li><strong>Entrada</strong> <span class="tex">x_i</span>: informação recebida da camada anterior.</li>
+        <li><strong>Peso</strong> <span class="tex">w_{ji}</span>: influência aprendida da entrada <span class="tex">i</span> no neurônio <span class="tex">j</span>. Pode aumentar ou diminuir <span class="tex">z_j</span>, conforme o sinal do peso e da entrada.</li>
+        <li><strong>Viés</strong> <span class="tex">b_j</span>: deslocamento aprendido.</li>
+        <li><strong>Pré-ativação</strong> <span class="tex">z_j</span>: soma ponderada com viés.</li>
+        <li><strong>Ativação</strong> <span class="tex">h_j</span>: valor enviado adiante.</li>
+      </ul>
+      <p>Cada neurônio oculto recebe todas as saídas da camada anterior (camada totalmente conectada).</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 9 =============================== -->
+<section class="slide" data-title="Um cálculo numérico completo">
+  <h2>Um cálculo <em>numérico</em> completo</h2>
+  <div class="cols cols-7-5" data-demo="neuron">
+    <div class="stack" style="gap:18px">
+      <p class="small"><span class="tag didactic">Exemplo didático</span> 3 entradas e pesos escolhidos à mão; não são pesos do checkpoint.</p>
+      <div class="table-wrap">
+      <table class="t" style="font-size:24px">
+        <thead><tr><th>i</th><th>entrada <span class="tex">x_i</span></th><th>peso <span class="tex">w_i</span></th><th class="num">produto <span class="tex">x_i w_i</span></th></tr></thead>
+        <tbody data-nr-rows></tbody>
+        <tfoot>
+          <tr><td></td><td colspan="2" class="muted">soma dos produtos</td><td class="num" data-nr="sum"></td></tr>
+          <tr><td></td><td colspan="2"><label>viés <span class="tex">b</span> <input type="number" step="0.1" min="-3" max="3" value="-0.1" data-nr-b aria-label="viés b"></label></td><td class="num" data-nr="b"></td></tr>
+          <tr class="total"><td></td><td colspan="2">pré-ativação <span class="tex">z</span></td><td class="num" data-nr="z"></td></tr>
+          <tr class="total"><td></td><td colspan="2">saída <span class="tex">h = 0{,}5\tanh(z)</span></td><td class="num" data-nr="h"></td></tr>
+        </tfoot>
+      </table>
+      </div>
+      <pre class="code" data-nr-line aria-live="polite"></pre>
+      <div><button class="btn" type="button" data-nr-reset><svg class="icon"><use href="#i-reset"/></svg>Voltar ao exemplo</button></div>
+    </div>
+    <div class="stack">
+      <svg class="chart" viewBox="0 0 560 420" data-nr-chart role="img" aria-label="Curva 0,5 tanh com o ponto z atual marcado"></svg>
+      <p class="small muted">O ponto mostra onde <span class="tex">z</span> cai na curva da ativação. Mude qualquer valor para ver produtos, soma, <span class="tex">z</span> e <span class="tex">h</span> se atualizarem.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Com <span class="tex">x=[1;\,0;\,0{,}8]</span>, <span class="tex">w=[0{,}4;\,-0{,}2;\,0{,}5]</span> e <span class="tex">b=-0{,}1</span>:</p>
+    <div class="tex display">z = 1(0{,}4)+0(-0{,}2)+0{,}8(0{,}5)-0{,}1 = 0{,}7</div>
+    <div class="tex display">h = 0{,}5\tanh(0{,}7)\approx 0{,}3022</div>
+    <p>A entrada zero anula o peso correspondente: é por isso que, no one-hot, só a posição ativa contribui.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Na primeira camada real, cada neurônio faz essa conta com 26 entradas, e há 64 neurônios em paralelo. Em forma matricial para um lote, a camada calcula <span class="tex">Z = X W^\top + b</span>, com <span class="tex">W</span> de forma <span class="tex">[\text{out}, \text{in}]</span> no PyTorch.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 10 =============================== -->
+<section class="slide" data-title="A ativação escolhida">
+  <h2>A ativação escolhida: <em>0,5 · tanh</em></h2>
+  <div class="cols cols-7-5" data-demo="activation">
+    <div class="stack">
+      <svg class="chart" viewBox="0 0 760 470" data-act-chart role="img" aria-label="Gráfico de f(z) = 0,5 tanh(z) e de sua derivada, com regiões de saturação."></svg>
+      <p class="tiny muted">Linha contínua: <span class="tex">f(z)</span>. Linha tracejada: <span class="tex">f'(z)</span>. Faixas avermelhadas: <span class="tex">|z|&gt;2</span>, onde <span class="tex">f'(z)&lt;0{,}036</span> (saturação).</p>
+    </div>
+    <div class="stack" style="gap:18px">
+      <label class="field">Pré-ativação <span class="tex">z</span>: <output data-act-out="z">0,70</output><input type="range" min="-4" max="4" step="0.05" value="0.7" data-act-z></label>
+      <div class="panel stack" style="gap:8px">
+        <div class="row" style="justify-content:space-between"><span class="tex">f(z)=0{,}5\tanh z</span><b class="mono" data-act-out="f"></b></div>
+        <div class="row" style="justify-content:space-between"><span class="tex">f'(z)=0{,}5(1-\tanh^2 z)</span><b class="mono" data-act-out="d"></b></div>
+        <p class="small gold" data-act-out="zone" aria-live="polite"></p>
+      </div>
+      <ul class="dots small">
+        <li>Não linear, centrada em zero, limitada a <span class="tex">(-0{,}5;\;0{,}5)</span>.</li>
+        <li>Sem ativação, quatro camadas afins equivaleriam a uma só.</li>
+        <li>A saída não recebe tanh: produz <strong>logits</strong> livres.</li>
+      </ul>
+      <pre class="code" style="font-size:19px">ACTIVATION_SCALE = <span class="n">0.5</span>
+<span class="k">def</span> <span class="f">ativacao</span>(x):
+    <span class="k">return</span> ACTIVATION_SCALE * torch.tanh(x)</pre>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A ativação veio do Desafio 2: meia tangente hiperbólica. Ela comprime qualquer pré-ativação para o intervalo de −0,5 a 0,5.</p>
+    <p>Perto de zero, a inclinação é 0,5; nos extremos, quase zero. É a saturação: ali o gradiente que volta no treino fica fraco.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <div class="tex display">\tanh(z)=\frac{e^z-e^{-z}}{e^z+e^{-z}},\qquad f(z)=0{,}5\tanh(z),\qquad f'(z)=0{,}5\,(1-\tanh^2 z)</div>
+      <table class="t"><thead><tr><th class="num">z</th><th class="num">f(z) aprox.</th></tr></thead>
+      <tbody><tr><td class="num">−3</td><td class="num">−0,4975</td></tr><tr><td class="num">−1</td><td class="num">−0,3808</td></tr><tr><td class="num">0</td><td class="num">0</td></tr><tr><td class="num">1</td><td class="num">0,3808</td></tr><tr><td class="num">3</td><td class="num">0,4975</td></tr></tbody></table>
+      <p>A inicialização controla as escalas iniciais (slide 13), mas não elimina a possibilidade de saturação durante o treino.</p>
+      <p>Código: <code>desafio2/desafio2_Leandro_Marques_Miguel_Cesario.py</code>, linha 16.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 11 =============================== -->
+<section class="slide" data-title="Arquitetura real">
+  <h2 style="max-width:none">Arquitetura real: <em style="white-space:nowrap">26 → 64 → 64 → 64 → 3</em></h2>
+  <div class="stepper stack grow" data-stepper="arch" data-primary style="gap:18px">
+    <div class="net-wrap"><svg class="net" viewBox="0 0 1440 520" data-net="arch" role="img" aria-label="Rede totalmente conectada com entrada de 26, três camadas ocultas de 64 e saída de 3 logits; desenho abreviado com reticências."></svg></div>
+    <div class="row" style="gap:40px;align-items:flex-start">
+      <p class="small grow" style="max-width:none">Desenho <strong>abreviado</strong>: cada coluna mostra alguns neurônios e reticências; os números são as dimensões reais. Totalmente conectada, sem convolução, recorrência, atenção, dropout ou batch norm.</p>
+      <p class="small" style="max-width:520px"><span class="mono gold">DEPTH = 4</span> conta as quatro camadas <code>Linear</code>, incluindo a saída. A entrada não é treinável.</p>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>Visão geral: três camadas ocultas de 64 e uma saída de 3.</li>
+      <li>Entrada: 26 características (não é uma camada treinável).</li>
+      <li>Oculta 1: Linear 26 → 64 (W₁ de forma 64 × 26) + 0,5·tanh.</li>
+      <li>Oculta 2: Linear 64 → 64 + 0,5·tanh.</li>
+      <li>Oculta 3: Linear 64 → 64 + 0,5·tanh.</li>
+      <li>Saída: Linear 64 → 3, sem ativação: três logits (ataque, defesa, agarrão).</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Esta é a rede real: 26 entradas, três camadas ocultas de 64 unidades e uma saída de três. O desenho tem poucos círculos para caber, mas os rótulos dão as dimensões verdadeiras.</p>
+    <p>A primeira camada combina características originais; as intermediárias combinam representações aprendidas; a saída produz pontuações de classe.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <pre class="code">dimensions = [input_size] + [width] * (depth - 1) + [classes]
+# [26, 64, 64, 64, 3]</pre>
+      <p>Pesos no PyTorch têm forma <code>[out_features, in_features]</code>: W1 = 64×26, W2 = 64×64, W3 = 64×64, W4 = 3×64.</p>
+      <p>Não atribua funções semânticas fixas aos neurônios: nenhum foi programado como “detector de repetição” ou “detector de agressividade”.</p>
+      <p>Largura 64: reduzida da largura 256 do Desafio 3 para diminuir a capacidade diante de menos exemplos. É uma justificativa de projeto, não prova de que 64 seja ótimo.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 12 =============================== -->
+<section class="slide" data-title="Quantos parâmetros ela aprende?">
+  <h2>Quantos <em>parâmetros</em> ela aprende?</h2>
+  <div class="stepper cols cols-7-5" data-stepper="params" data-primary>
+    <div class="stack" style="gap:22px">
+      <div class="table-wrap">
+      <table class="t" style="font-size:25px;width:100%">
+        <thead><tr><th>Camada</th><th class="num">Pesos</th><th class="num">Vieses</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr data-from="1"><td>Oculta 1</td><td class="num">26 × 64 = 1.664</td><td class="num">64</td><td class="num">1.728</td></tr>
+          <tr data-from="2"><td>Oculta 2</td><td class="num">64 × 64 = 4.096</td><td class="num">64</td><td class="num">4.160</td></tr>
+          <tr data-from="3"><td>Oculta 3</td><td class="num">64 × 64 = 4.096</td><td class="num">64</td><td class="num">4.160</td></tr>
+          <tr data-from="4"><td>Saída</td><td class="num">64 × 3 = 192</td><td class="num">3</td><td class="num">195</td></tr>
+          <tr class="total" data-from="5"><td>Total</td><td class="num">10.048</td><td class="num">195</td><td class="num">10.243</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="formula tex display">\text{parâmetros} = \text{entradas}\times\text{saídas} + \text{saídas}</div>
+      <div class="stepper-bar" data-bar></div>
+    </div>
+    <div class="stack center" style="gap:16px">
+      <div style="font-family:var(--display);font-weight:700;font-size:150px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums" data-param-count aria-live="polite">0</div>
+      <p class="lead muted" style="text-align:center">parâmetros treináveis acumulados</p>
+      <div style="display:flex;width:100%;height:34px;border-radius:10px;overflow:hidden;border:2px solid var(--line)" role="img" aria-label="Proporção dos parâmetros por camada: oculta 1 17%, ocultas 2 e 3 41% cada, saída 2%.">
+        <div data-from="1" style="width:16.87%;background:#93b0ff" title="Oculta 1"></div>
+        <div data-from="2" style="width:40.61%;background:#eeba56" title="Oculta 2"></div>
+        <div data-from="3" style="width:40.61%;background:#cea876;border-left:2px solid #12101c" title="Oculta 3"></div>
+        <div data-from="4" style="width:1.91%;background:#82deff" title="Saída"></div>
+      </div>
+      <p class="tiny muted" style="text-align:center">As duas camadas 64 × 64 concentram 81% dos parâmetros.</p>
+    </div>
+    <ol class="step-captions">
+      <li>Cada camada Linear tem uma matriz de pesos e um vetor de vieses.</li>
+      <li>Oculta 1: 26 × 64 pesos + 64 vieses = 1.728.</li>
+      <li>Oculta 2: 64 × 64 + 64 = 4.160.</li>
+      <li>Oculta 3: mais 4.160.</li>
+      <li>Saída: 64 × 3 + 3 = 195.</li>
+      <li>Total: 10.243 parâmetros (10.048 pesos + 195 vieses).</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Cada camada tem entradas × saídas pesos e um viés por saída. Somando as quatro: 10.243 parâmetros. É uma rede pequena: o arquivo do modelo tem dezenas de kilobytes.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Conferido executando <code>sum(p.numel() for p in MLP().parameters())</code> no código do projeto: 10243.</p>
+      <p>Para um lote de 128 exemplos, as formas são <span class="mono">128×26 → 128×64 → 128×64 → 128×64 → 128×3</span>.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 13 =============================== -->
+<section class="slide" data-title="Como os pesos começam">
+  <h2>Como os pesos começam: <em>ortogonais, com ganho</em></h2>
+  <div class="cols cols-7-5">
+    <div class="stack" style="gap:20px">
+      <div class="table-wrap">
+      <table class="t" style="font-size:24px;width:100%">
+        <thead><tr><th>Camada</th><th>Regra do ganho</th><th class="num">Ganho</th></tr></thead>
+        <tbody>
+          <tr><td>1 · 26 → 64</td><td><span class="mono">0,5 × √(64/26)</span></td><td class="num">≈ 0,7845</td></tr>
+          <tr><td>2 · 64 → 64</td><td><span class="mono">HIDDEN_GAIN</span></td><td class="num">2,2</td></tr>
+          <tr><td>3 · 64 → 64</td><td><span class="mono">HIDDEN_GAIN</span></td><td class="num">2,2</td></tr>
+          <tr><td>4 · 64 → 3</td><td><span class="mono">2 × √(64/64)</span></td><td class="num">2,0</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="formula tex display">r=\sqrt{\dfrac{\max(\mathit{fan}_{in},\,\mathit{fan}_{out})}{\mathit{fan}_{in}}}\qquad b = 0</div>
+      <pre class="code" style="font-size:19px">torch.nn.init.orthogonal_(W, gain=gain)
+b.zero_()</pre>
+    </div>
+    <div class="stack" style="gap:16px">
+      <svg class="chart" viewBox="0 0 560 250" data-ortho role="img" aria-label="Ilustração 2D: vetores base, depois de uma matriz ortogonal (girados, mesmo comprimento), depois multiplicados pelo ganho (mais longos)."></svg>
+      <p class="tiny"><span class="tag didactic">Ilustração 2D</span> Uma matriz ortogonal gira ou reflete sem mudar comprimentos; o ganho multiplica a escala.</p>
+      <div class="panel stack" style="gap:10px">
+        <p class="small">Nas ocultas intermediárias, perto de zero: <span class="tex">2{,}2\times0{,}5=1{,}1</span>. O ganho compensa a inclinação 0,5 da ativação.</p>
+        <p class="tiny muted">Leitura local e inicial, não garantia global de estabilidade. Após o treino, os pesos não precisam continuar ortogonais.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Antes do treino, cada matriz de pesos é preenchida com uma matriz ortogonal multiplicada por um ganho, e os vieses começam em zero. Isso não é treinamento: só define direções e escalas iniciais controladas.</p>
+    <p>Nas camadas do meio, o ganho 2,2 vezes a inclinação 0,5 da ativação dá 1,1: o sinal nem some nem explode logo de início.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Uma matriz quadrada ortogonal preserva normas (antes do ganho). Em matrizes retangulares, a ortogonalidade vale para as linhas ou para as colunas, conforme a forma; o fator <span class="tex">r</span> compensa a projeção estreita da primeira camada (26 → 64).</p>
+      <pre class="code">rectangular_gain = math.sqrt(max(fan_in, fan_out) / fan_in)
+if camada == 1:            gain = 0.5 * rectangular_gain
+elif camada == n_camadas:  gain = 2.0 * rectangular_gain
+else:                      gain = HIDDEN_GAIN  # 2.2</pre>
+      <p>Não confunda com o Muon (slide 22): a inicialização ortogonal define os pesos iniciais; o Muon ortogonaliza aproximadamente a <em>direção de atualização</em> durante o treino.</p>
+      <p>Código: <code>inicializar()</code> no arquivo do Desafio 2, linha 22.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 14 =============================== -->
+<section class="slide" data-title="Uma entrada atravessando a rede">
+  <h2>Uma entrada <em>atravessando</em> a rede</h2>
+  <div class="stepper stack grow" data-stepper="forward" data-primary data-demo="forward" style="gap:24px">
+    <div class="row" style="align-items:center;gap:24px;flex-wrap:wrap">
+      <fieldset class="seg">
+        <legend class="sr-only">Tamanho do lote</legend>
+        <label><input type="radio" name="fw-b" value="1" checked><span>Inferência: 1 exemplo</span></label>
+        <label><input type="radio" name="fw-b" value="128"><span>Treino: lote de 128</span></label>
+      </fieldset>
+      <span class="tag didactic">Só fluxo e dimensões: nenhum valor interno do modelo é exibido</span>
+    </div>
+    <div class="flow">
+      <div class="box" data-at="1"><b>x</b><span class="mono small" data-fw="0">1 × 26</span><span class="tiny">entrada</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="2"><b>Oculta 1</b><span class="mono small" data-fw="1">1 × 64</span><span class="tiny">x W₁ᵀ + b₁ → 0,5·tanh</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="3"><b>Oculta 2</b><span class="mono small" data-fw="2">1 × 64</span><span class="tiny">h₁ W₂ᵀ + b₂ → 0,5·tanh</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="4"><b>Oculta 3</b><span class="mono small" data-fw="3">1 × 64</span><span class="tiny">h₂ W₃ᵀ + b₃ → 0,5·tanh</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="5"><b>Logits</b><span class="mono small" data-fw="4">1 × 3</span><span class="tiny">h₃ W₄ᵀ + b₄ (linear)</span></div>
+      <div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+      <div class="box" data-at="6"><b data-fw-last>Softmax</b><span class="mono small" data-fw="5">1 × 3</span><span class="tiny" data-fw-lastsub>probabilidades</span></div>
+    </div>
+    <div class="cols cols-2" style="gap:36px;flex:none">
+      <pre class="code"><span class="k">def</span> <span class="f">forward</span>(self, x):
+    <span class="k">for</span> layer <span class="k">in</span> self.layers[:-<span class="n">1</span>]:
+        x = ativacao(layer(x))
+    <span class="k">return</span> self.layers[-<span class="n">1</span>](x)  <span class="c"># logits</span></pre>
+      <p class="small" data-fw-note></p>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>O mesmo código serve para 1 exemplo (partida) ou um lote (treino).</li>
+      <li>Entrada: o vetor de 26 características.</li>
+      <li>Camada 1: transformação afim para 64 dimensões, depois 0,5·tanh.</li>
+      <li>Camada 2: 64 → 64, depois 0,5·tanh.</li>
+      <li>Camada 3: 64 → 64, depois 0,5·tanh.</li>
+      <li>Camada 4: 64 → 3, sem ativação: logits na ordem ataque, defesa, agarrão.</li>
+      <li>Na partida: softmax. No treino: os logits vão direto para a entropia cruzada.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>O forward aplica as três primeiras camadas com ativação e devolve a quarta sem ativação. Durante a partida, a entrada é uma linha só (1×26); no treino, um lote de até 128 linhas.</p>
+    <p>Não mostro valores internos porque não exportei os pesos treinados: inventar ativações seria atribuir ao modelo algo que ele não calculou.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>Na inferência, <code>predict_proba()</code> cria um tensor <code>[1, 26]</code>, roda a rede sob <code>torch.no_grad()</code> e aplica <code>torch.softmax(logits, dim=1)</code>. Sem modelo carregado, devolve probabilidades uniformes de 1/3.</p>
+      <p>No treino, <code>model(x[index])</code> recebe <code>[min(128, N), 26]</code> e os logits seguem para <code>cross_entropy</code>, que aplica o equivalente a log-softmax internamente. Aplicar softmax antes seria um erro.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 15 =============================== -->
+<section class="slide" data-title="Logits e probabilidades">
+  <h2>Logits e probabilidades: <em>softmax</em></h2>
+  <div class="cols cols-5-7" data-demo="softmax">
+    <div class="stack" style="gap:16px">
+      <p class="small"><span class="tag didactic">Logits editáveis</span> valores de exemplo, não saídas do modelo.</p>
+      <div data-sm-sliders class="stack" style="gap:6px"></div>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <button class="btn" type="button" data-sm-preset="2,1,0">[2, 1, 0]</button>
+        <button class="btn" type="button" data-sm-preset="0,0,0">[0, 0, 0]</button>
+        <button class="btn" type="button" data-sm-preset="12,11,10">[12, 11, 10]</button>
+      </div>
+      <div class="formula tex display" style="font-size:28px">p_k=\frac{e^{\,z_k-m}}{\sum_{j=1}^{3}e^{\,z_j-m}},\qquad m=\max_j z_j</div>
+    </div>
+    <div class="stack" style="gap:20px">
+      <div class="table-wrap">
+      <table class="t" style="width:100%;font-size:22px">
+        <thead><tr><th>Golpe</th><th class="num"><span class="tex">z_k</span></th><th class="num"><span class="tex">z_k-m</span></th><th class="num"><span class="tex">e^{z_k-m}</span></th><th class="num"><span class="tex">p_k</span></th></tr></thead>
+        <tbody data-sm-rows></tbody>
+        <tfoot><tr class="total"><td>Soma</td><td></td><td></td><td class="num" data-sm-sumexp></td><td class="num" data-sm-sum></td></tr></tfoot>
+      </table>
+      </div>
+      <div class="bars" data-sm-bars></div>
+      <p class="small muted">Somar logits com a mesma constante (experimente [12, 11, 10]) não muda as probabilidades: é por isso que subtrair o máximo deixa a conta estável sem alterar o resultado.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A saída da rede são três números livres, os logits. Softmax exponencia e normaliza: viram probabilidades positivas que somam 1.</p>
+    <p>Com logits [2, 1, 0], as probabilidades são aproximadamente 66,5%, 24,5% e 9,0%.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <div class="tex display">p_k=\frac{e^{z_k}}{\sum_{j=1}^{3}e^{z_j}}</div>
+      <p>Subtrair o maior logit <span class="tex">m</span> antes de exponenciar evita overflow e não muda o resultado, porque <span class="tex">e^{-m}</span> cancela no numerador e no denominador.</p>
+      <p>As probabilidades são estimativas condicionadas ao contexto. Não há avaliação de calibração nesta implementação: “70%” não foi verificado como acerto de 70% das vezes.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 16 =============================== -->
+<section class="slide" data-title="Prever não é escolher o contra-golpe">
+  <h2>Prever não é escolher: <em>sorteio + contra-golpe</em></h2>
+  <div class="cols cols-7-5" data-demo="sampling">
+    <div class="stack" style="gap:18px">
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+        <span class="small muted">Distribuição prevista:</span>
+        <button class="btn" type="button" data-sp-preset="0.7,0.2,0.1" aria-pressed="true">70 / 20 / 10</button>
+        <button class="btn" type="button" data-sp-preset="uniform" aria-pressed="false">Sem modelo: 1/3 cada</button>
+        <button class="btn" type="button" data-sp-preset="softmax" aria-pressed="false">Do slide anterior</button>
+      </div>
+      <div class="cols cols-2" style="gap:30px;flex:none">
+        <div class="stack" style="gap:10px"><h3 style="font-size:26px">P(golpe humano)</h3><div class="bars" data-sp-player></div></div>
+        <div class="stack" style="gap:10px"><h3 style="font-size:26px">P(ação da IA)</h3><div class="bars" data-sp-ai></div></div>
+      </div>
+      <div class="panel stack" style="gap:12px">
+        <div class="row" style="gap:16px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" type="button" data-sp-draw><svg class="icon"><use href="#i-dice"/></svg>Sortear 100 previsões</button>
+          <span class="small" data-sp-summary aria-live="polite">Frequências observadas aparecem aqui, ao lado das teóricas.</span>
+        </div>
+        <div class="bars" data-sp-obs></div>
+      </div>
+    </div>
+    <div class="stack" style="gap:18px">
+      <div class="table-wrap">
+      <table class="t" style="width:100%;font-size:24px">
+        <thead><tr><th>Previsão sorteada</th><th>IA joga</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mv ataque">Ataque</span></td><td><span class="mv defesa">Defesa</span></td></tr>
+          <tr><td><span class="mv defesa">Defesa</span></td><td><span class="mv agarrao">Agarrão</span></td></tr>
+          <tr><td><span class="mv agarrao">Agarrão</span></td><td><span class="mv ataque">Ataque</span></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <pre class="code" style="font-size:19px">probabilities = predict_proba(model, ctx)
+predicted = rng.choices(ACTIONS,
+                weights=probabilities)[<span class="n">0</span>]
+<span class="k">return</span> counter(predicted), probabilities</pre>
+      <p class="small">Sem <strong>argmax</strong>: a IA não joga sempre contra o golpe mais provável. O sorteio cria variação, mas não prova que a política seja ótima ou inexplorável.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A rede dá probabilidades; o jogo sorteia uma previsão com esses pesos e joga o golpe que a vence. Se P(humano) = 70% ataque, 20% defesa, 10% agarrão, então P(IA) = 10% ataque, 70% defesa, 20% agarrão.</p>
+    <p>O botão sorteia 100 previsões: as barras hachuradas são frequências observadas, que variam a cada clique; as cheias são as probabilidades teóricas.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>O mapeamento é uma permutação: cada previsão leva a uma única ação, então a distribuição da IA é a mesma distribuição, reordenada por <code>counter()</code>.</p>
+      <p>Na demonstração, o sorteio usa um gerador pseudoaleatório do navegador; no jogo, <code>random.Random()</code> do Python. O comportamento estatístico é o mesmo (sorteio ponderado), a sequência não.</p>
+      <p>Comentário no código: “Sampling instead of argmax keeps the AI from being trivially exploitable.” Isso é a motivação de projeto, não um resultado demonstrado.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 17 =============================== -->
+<section class="slide" data-title="Por que a IA não vê o golpe atual">
+  <h2>Por que a IA <em>não vê</em> o golpe atual</h2>
+  <div class="stepper stack grow" data-stepper="timeline" data-primary style="gap:22px">
+    <div class="tl">
+      <div class="box" data-at="1"><span class="t">enter_choosing()</span><b>IA decide</b><span class="small">usa <code>match.context()</code>: só rodadas já jogadas</span></div>
+      <div class="box" data-at="2"><span class="t">estado CHOOSING</span><b>Jogador escolhe</b><span class="small">tecla <kbd class="k">A</kbd> <kbd class="k">S</kbd> <kbd class="k">D</kbd> ou clique</span></div>
+      <div class="box" data-at="3"><span class="t">on_choose(ação)</span><b>Rodada resolvida</b><span class="small"><code>match.play(ação, ai_action)</code></span></div>
+      <div class="box" data-at="4"><span class="t">Match.play()</span><b>Vidas atualizadas</b><span class="small">histórico recebe os dois golpes</span></div>
+      <div class="box" data-at="5"><span class="t">rounds.csv</span><b>Exemplo gravado</b><span class="small">contexto anterior + <code>acao_jogador</code> como alvo</span></div>
+    </div>
+    <div class="cols cols-7-5" style="gap:36px">
+      <pre class="code" style="align-self:start"><span class="k">def</span> <span class="f">enter_choosing</span>(self):
+    <span class="s">"""Decide the AI move FIRST, using only rounds already played."""</span>
+    self.ai_action, self.probs = choose_ai_action(
+        self.model, self.match.context(), self.rng)
+    self.state = State.CHOOSING</pre>
+      <figure class="shot">
+        <img src="assets/game/defense.webp" width="1280" height="720" loading="lazy" alt="Rodada revelada: Você Defesa contra Neurônio Ataque; painel O neurônio esperava: Ataque 62%, Defesa 5%, Agarrão 33%.">
+        <figcaption><span class="tag real">Captura real</span> “O neurônio esperava” mostra as probabilidades calculadas antes da escolha.</figcaption>
+      </figure>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>A ordem dos eventos garante que a IA nunca vê a tecla da rodada atual.</li>
+      <li>A IA decide primeiro, com o contexto anterior.</li>
+      <li>Só então a interface espera o jogador.</li>
+      <li>A tecla chega: a rodada é resolvida com a ação que a IA já tinha escolhido.</li>
+      <li>Vidas e históricos são atualizados.</li>
+      <li>O golpe atual aparece pela primeira vez: como <em>alvo</em> de um exemplo de treino.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A ação da IA é calculada em <code>enter_choosing()</code>, quando a rodada começa. A tecla do jogador só é lida depois, em <code>on_choose()</code>. Não há como a IA “espiar”.</p>
+    <p>O golpe atual entra no sistema apenas como rótulo do exemplo gravado no CSV.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p><code>Match.play()</code> captura o contexto <em>antes</em> de atualizar vidas e históricos e grava uma linha com: timestamp, ID da partida, número da rodada, os seis golpes anteriores, as vidas, <code>acao_jogador</code>, <code>acao_ia</code> e <code>resultado</code>.</p>
+      <p>Um segundo input na mesma rodada é ignorado (<code>on_choose</code> só age no estado CHOOSING); o teste de fumaça do jogo verifica isso.</p>
+      <p>Código: <code>sumo/jogo.py</code>, <code>enter_choosing</code> linha 163 e <code>on_choose</code> linha 170 (cópia de trabalho de 26/11/2026).</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 18 =============================== -->
+<section class="slide" data-title="De onde vêm os dados">
+  <h2>De onde vêm os <em>dados</em></h2>
+  <div class="cols cols-2">
+    <div class="panel stack" style="gap:14px">
+      <h3>Sintéticos · <span class="mono" style="font-size:.8em">falsos.csv</span></h3>
+      <p class="small">Gerados quando ainda não existem: <strong>300 partidas completas</strong>, semente 0. Nesta versão do gerador isso resulta em <strong>7.382 rodadas</strong>. A IA dessas partidas joga uniformemente ao acaso.</p>
+      <p class="small muted">Cada humano artificial mistura cinco hábitos, com pesos aleatórios:</p>
+      <ol class="small" style="margin:0;padding-left:1.3em;display:grid;gap:6px">
+        <li><strong>Golpe preferido</strong> (também na abertura), sorteado com pesos 0,5 / 0,25 / 0,25.</li>
+        <li><strong>Repetir</strong> o último golpe (peso +0,5).</li>
+        <li><strong>Ciclo</strong> <span class="mv ataque">Ataque</span> → <span class="mv agarrao">Agarrão</span> → <span class="mv defesa">Defesa</span> → <span class="mv ataque">Ataque</span>.</li>
+        <li><strong>Contra-golpe</strong> da última ação da IA.</li>
+        <li><strong>Ruído</strong>: escolha aleatória.</li>
+      </ol>
+      <p class="tiny"><span class="tag didactic">Pressupostos do gerador</span> não são conclusões sobre pessoas.</p>
+    </div>
+    <div class="panel stack" style="gap:14px">
+      <h3>Reais · <span class="mono" style="font-size:.8em">rounds.csv</span></h3>
+      <p class="small">Uma linha por rodada jogada, gravada na hora (com <code>fsync</code>). Rodadas de partidas abandonadas também ficam.</p>
+      <div class="stack small" style="gap:10px">
+        <div><span class="tag learned">entrada</span> <span class="mono tiny">jogador_t1..t3, ia_t1..t3, vidas_jogador, vidas_ia</span></div>
+        <div><span class="tag code">alvo</span> <span class="mono tiny">acao_jogador</span></div>
+        <div><span class="tag rule" style="color:var(--muted)">não entra no modelo</span> <span class="mono tiny">timestamp, partida_id, round, acao_ia, resultado</span></div>
+      </div>
+      <p class="small">O alvo é o golpe humano, <strong>não</strong> o vencedor da rodada.</p>
+      <div class="stack tiny" style="gap:6px;margin-top:auto">
+        <span class="muted">Classes nas 7.382 rodadas sintéticas (semente 0):</span>
+        <div class="bar-row" style="font-size:18px"><span class="mv ataque">Ataque</span><div class="bar-track"><div class="bar-fill ataque" style="width:38.9%"></div></div><span class="v">2.871</span></div>
+        <div class="bar-row" style="font-size:18px"><span class="mv defesa">Defesa</span><div class="bar-track"><div class="bar-fill defesa" style="width:29.3%"></div></div><span class="v">2.166</span></div>
+        <div class="bar-row" style="font-size:18px"><span class="mv agarrao">Agarrão</span><div class="bar-track"><div class="bar-fill agarrao" style="width:31.8%"></div></div><span class="v">2.345</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Antes de existir qualquer partida real, a rede precisa de algo para aprender. O gerador cria 300 partidas de jogadores artificiais com hábitos: preferir um golpe, repetir, seguir um ciclo, contra-atacar a última jogada da IA ou fazer ruído.</p>
+    <p>Esses hábitos são pressupostos nossos, não descobertas sobre pessoas. O objetivo é haver um padrão aprendível desde o primeiro treino.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>As contagens (7.382 rodadas; 2.871 ataques, 2.166 defesas, 2.345 agarrões) vêm de executar o gerador do projeto com semente 0 em 26/11/2026 (o treino registra <code>class_counts</code> nos metadados). Outras versões do gerador podem produzir números diferentes.</p>
+      <p>O comportamento é sorteado a cada rodada com <code>rng.choices(BEHAVIORS, weights=weights)</code>; na primeira rodada, o jogador sintético sempre joga o preferido.</p>
+      <p>Cada exemplo é o par <em>(contexto anterior, ação humana realizada)</em>. A ação da IA na rodada e o resultado ficam no CSV, mas não são características do exemplo.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 19 =============================== -->
+<section class="slide" data-title="A regra dos 200 exemplos reais">
+  <h2>A regra dos <em>200 exemplos reais</em></h2>
+  <div class="cols cols-5-7" data-demo="mix">
+    <div class="stack" style="gap:20px">
+      <label class="field">Rodadas reais <span class="tex">N_r</span>: <output data-mix-out="nr">50</output><input type="range" min="0" max="400" step="1" value="50" data-mix-nr></label>
+      <fieldset class="seg">
+        <legend>Rodadas sintéticas <span class="tex">N_f</span></legend>
+        <label><input type="radio" name="mix-nf" value="1000" checked><span>1.000 (exemplo)</span></label>
+        <label><input type="radio" name="mix-nf" value="7382"><span>7.382 (semente 0)</span></label>
+      </fieldset>
+      <div class="panel stack" style="gap:6px" data-mix-branch aria-live="polite"></div>
+      <div class="formula tex display" style="font-size:28px">w_f=\frac{0{,}5}{N_f}\qquad w_r=\frac{0{,}5}{N_r}</div>
+    </div>
+    <div class="stack" style="gap:22px">
+      <div class="stack" style="gap:8px">
+        <span class="small muted">Massa de sorteio por grupo</span>
+        <div style="display:flex;height:48px;border-radius:12px;overflow:hidden;border:2px solid var(--line)" data-mix-mass></div>
+      </div>
+      <div class="cols cols-2" style="gap:20px;flex:none">
+        <div class="panel tight"><span class="small muted">peso de 1 sintético</span><div class="mono" style="font-size:34px" data-mix-out="wf"></div></div>
+        <div class="panel tight"><span class="small muted">peso de 1 real</span><div class="mono" style="font-size:34px" data-mix-out="wr"></div></div>
+      </div>
+      <p class="lead" data-mix-out="ratio"></p>
+      <div class="panel stack" style="gap:12px">
+        <div class="row" style="gap:16px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" type="button" data-mix-draw><svg class="icon"><use href="#i-dice"/></svg>Sortear um lote de 128</button>
+          <span class="small" data-mix-batch aria-live="polite">Sorteio com reposição, como <code>torch.multinomial</code>.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Com poucos dados reais, o treino mistura sintéticos e reais e dá a cada grupo metade da massa de sorteio. Com 1.000 sintéticos e 50 reais, cada real pesa 20 vezes um sintético.</p>
+    <p>A partir de 200 rodadas reais, os sintéticos saem e só os reais são usados, com pesos iguais. Sortear vários lotes mostra que 50/50 é o esperado, não o que acontece em cada lote.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <table class="t"><thead><tr><th>Condição</th><th>Conjunto usado</th></tr></thead><tbody>
+        <tr><td>≥ 200 reais</td><td>Só reais, pesos iguais</td></tr>
+        <tr><td>&lt; 200 reais e os dois grupos existem</td><td>Sintéticos + reais, massa 50/50</td></tr>
+        <tr><td>Só um grupo existe</td><td>Esse grupo, pesos iguais</td></tr>
+        <tr><td>Nenhum exemplo</td><td>Erro “Sem dados para treinar.”</td></tr>
+      </tbody></table>
+      <p><code>torch.multinomial(weights, batch, replacement=True)</code>: o equilíbrio é probabilístico, permite repetição no lote e não equivale a balancear as três classes.</p>
+      <p>Tipos: <code>X</code> em float32, alvos como índices inteiros, pesos de amostragem em float64.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 20 =============================== -->
+<section class="slide" data-title="Como se mede o erro">
+  <h2>Como se mede o erro: <em>entropia cruzada</em></h2>
+  <div class="cols cols-7-5" data-demo="loss">
+    <div class="stack">
+      <svg class="chart" viewBox="0 0 760 470" data-loss-chart role="img" aria-label="Curva L = menos logaritmo de p, decrescente; tende a infinito quando p tende a zero."></svg>
+    </div>
+    <div class="stack" style="gap:18px">
+      <p class="small">Classe correta fixada: <span class="mv defesa">Defesa</span></p>
+      <label class="field">Probabilidade dada à classe correta <span class="tex">p_y</span>: <output data-loss-out="p">0,50</output><input type="range" min="0" max="1" step="0.01" value="0.5" data-loss-p></label>
+      <div class="panel">
+        <div class="formula tex display" style="font-size:30px">L=-\ln(p_y)</div>
+        <p class="mono" style="font-size:44px;color:var(--gold)" data-loss-out="L" aria-live="polite"></p>
+        <p class="small muted" data-loss-out="msg"></p>
+      </div>
+      <table class="t"><thead><tr><th class="num"><span class="tex">p_y</span></th><th class="num">perda aprox.</th></tr></thead>
+        <tbody><tr><td class="num">0,90</td><td class="num">0,105</td></tr><tr><td class="num">0,50</td><td class="num">0,693</td></tr><tr><td class="num">0,10</td><td class="num">2,303</td></tr></tbody></table>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>A perda olha só a probabilidade dada ao golpe que o jogador realmente fez. Probabilidade alta, perda pequena; probabilidade baixa, perda grande. Errar com confiança custa muito.</p>
+    <p>No limite de probabilidade zero, a perda vai a infinito. Na prática isso não acontece: o PyTorch calcula a perda direto dos logits, e softmax nunca dá exatamente zero.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <div class="tex display">L_{\text{lote}}=-\frac{1}{B}\sum_{n=1}^{B}\ln\big(p_{n,y_n}\big)</div>
+      <p><code>nn.functional.cross_entropy(logits, targets)</code> combina log-softmax e log-verossimilhança negativa de forma numericamente estável, com redução pela média do lote (padrão).</p>
+      <p>Na demonstração, <span class="tex">p_y=0</span> exibe o limite <span class="tex">+\infty</span> em vez de calcular <span class="tex">-\ln 0</span>.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 21 =============================== -->
+<section class="slide" data-title="Como o erro volta pela rede">
+  <h2>Como o erro <em>volta</em> pela rede</h2>
+  <div class="stepper stack grow" data-stepper="backprop" data-primary data-demo="backprop" style="gap:16px">
+    <div class="net-wrap"><svg class="net" viewBox="0 0 1440 360" data-net="back" role="img" aria-label="Rede abreviada com o gradiente caminhando da saída para a entrada."></svg></div>
+    <div style="position:relative;min-height:190px">
+      <div class="panel swapbox" data-at="0" style="position:absolute;inset:0"><p class="lead" style="max-width:none">Forward feito: temos as probabilidades <span class="tex">p</span> e o golpe que o jogador realmente fez, <span class="tex">y</span>.</p></div>
+      <div class="panel swapbox" data-at="1" style="position:absolute;inset:0">
+        <div class="row" style="gap:36px;align-items:center">
+          <div class="formula tex display">\frac{\partial L}{\partial z_k}=p_k-\mathbb{1}(k=y)</div>
+          <div class="small">Ex.: <span class="tex">p=[0{,}6;\,0{,}3;\,0{,}1]</span>, <span class="tex">y=</span> <span class="mv defesa">Defesa</span><br>gradiente nos logits: <span class="mono gold" style="font-size:30px">[0,6; −0,7; 0,1]</span></div>
+        </div>
+      </div>
+      <div class="panel swapbox" data-at="2" style="position:absolute;inset:0"><div class="formula tex display">\frac{\partial L}{\partial W^{(4)}}=\delta^{(4)}\,h^{(3)\top}\qquad\frac{\partial L}{\partial b^{(4)}}=\delta^{(4)}</div><p class="small muted">Gradiente dos pesos e do viés da saída: erro da camada × ativação que entrou nela.</p></div>
+      <div class="panel swapbox" data-at="3" style="position:absolute;inset:0"><div class="formula tex display">\delta^{(3)}=\big(W^{(4)\top}\delta^{(4)}\big)\odot 0{,}5\big(1-\tanh^2 z^{(3)}\big)</div><p class="small muted">O erro atravessa os pesos de volta e é multiplicado pela derivada da ativação (⊙ = elemento a elemento).</p></div>
+      <div class="panel swapbox" data-at="4" style="position:absolute;inset:0"><div class="formula tex display">\delta^{(\ell)}=\big(W^{(\ell+1)\top}\delta^{(\ell+1)}\big)\odot 0{,}5\big(1-\tanh^2 z^{(\ell)}\big),\quad \frac{\partial L}{\partial W^{(\ell)}}=\delta^{(\ell)}h^{(\ell-1)\top}</div><p class="small muted">A mesma regra da cadeia se repete até a primeira camada. Em saturação, o fator da derivada fica pequeno.</p></div>
+      <div class="panel swapbox" data-at="5" style="position:absolute;inset:0"><p class="lead" style="max-width:none"><code>loss.backward()</code> só <strong>calcula</strong> gradientes. Quem <strong>muda</strong> os parâmetros é o otimizador, e a mudança procura reduzir a perda, sem garantir que ela caia em todo passo.</p></div>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>Ponto de partida: probabilidades e classe correta.</li>
+      <li>Na saída, o gradiente é a diferença entre previsto e correto.</li>
+      <li>Gradientes de W₄ e b₄.</li>
+      <li>O erro volta para a oculta 3, passando pela derivada da ativação.</li>
+      <li>E assim até a camada 1.</li>
+      <li>Backpropagation calcula; o otimizador atualiza (próximo slide).</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Para entropia cruzada com softmax, o gradiente nos logits é simples: probabilidade prevista menos 1 na classe correta. Se a rede deu 30% para defesa e o jogador defendeu, o sinal −0,7 empurra esse logit para cima; os outros, para baixo.</p>
+    <p>Esse erro volta camada a camada pela regra da cadeia. <code>loss.backward()</code> faz tudo isso automaticamente.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>As fórmulas estão escritas por exemplo, em convenção de vetores coluna. Para a perda média do lote aparece o fator <span class="tex">1/B</span> e somam-se as contribuições dos exemplos.</p>
+      <p>A derivada da ativação usa a pré-ativação de cada camada: <span class="tex">f'(z)=0{,}5(1-\tanh^2 z)</span>, no máximo 0,5.</p>
+      <p>Não é correto dizer que a rede “apaga o erro” de uma vez: a atualização move parâmetros na direção que localmente reduz a perda do lote sorteado.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 22 =============================== -->
+<section class="slide" data-title="Dois otimizadores, uma rede">
+  <h2>Dois otimizadores, <em>uma rede</em></h2>
+  <div class="stack grow" style="gap:20px">
+    <div class="net-wrap"><svg class="net" viewBox="0 0 1440 330" data-net="optim" role="img" aria-label="Rede abreviada: pesos das três camadas ocultas em linhas contínuas douradas (Muon); pesos da saída em linhas tracejadas azul-claras (AdamW); vieses marcados com +b tracejado (AdamW)."></svg></div>
+    <div class="cols cols-2" style="gap:30px">
+      <div class="panel stack" style="gap:10px;border-color:var(--gold)">
+        <h3><svg width="46" height="12" aria-hidden="true" style="vertical-align:middle"><line x1="0" y1="6" x2="46" y2="6" stroke="#eeba56" stroke-width="4"/></svg> Muon · pesos W₁, W₂, W₃</h3>
+        <p class="small">lr base <b class="mono">0,1</b> · weight decay <b class="mono">0,01</b> · momentum <b class="mono">0,95</b> (Nesterov) · <span class="mono">ns_steps=5</span> · <span class="mono">adjust_lr_fn="original"</span></p>
+        <p class="small muted">Momentum + direção de atualização aproximadamente ortogonalizada por Newton–Schulz: 5 iterações <em>internas</em>, não 5 camadas nem 5 passos de treino.</p>
+        <p class="small">Ajuste por formato: <span class="tex">\sqrt{\max(1,\,\text{linhas}/\text{colunas})}</span> → W₁ (64×26) <b class="mono">×1,569</b>; W₂, W₃ <b class="mono">×1</b>.</p>
+      </div>
+      <div class="panel stack" style="gap:10px;border-color:var(--shield);border-style:dashed">
+        <h3><svg width="46" height="12" aria-hidden="true" style="vertical-align:middle"><line x1="0" y1="6" x2="46" y2="6" stroke="#82deff" stroke-width="4" stroke-dasharray="6 5"/></svg> AdamW · W₄ e todos os vieses</h3>
+        <p class="small">lr base <b class="mono">0,01</b> · weight decay <b class="mono">0,01</b> · demais hiperparâmetros no padrão do PyTorch.</p>
+        <p class="small muted">Médias móveis do gradiente e do gradiente ao quadrado adaptam o passo de cada parâmetro; weight decay desacoplado.</p>
+        <p class="small">Weight decay tende a reduzir magnitudes (regularização), sem garantir ausência de sobreajuste.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Os parâmetros são divididos em dois grupos. As matrizes de peso das três camadas ocultas usam Muon; a matriz de saída e todos os vieses usam AdamW. Os dois dão <code>step()</code> no mesmo passo de treino.</p>
+    <p>Muon trata cada matriz como um todo: usa momentum e ortogonaliza aproximadamente a direção da atualização. Vieses são vetores, e a saída 3×64 é pequena e específica, então ficam com AdamW.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <pre class="code">hidden = [layer.weight for layer in model.layers[:-1]]
+others = [p for p in model.parameters() if id(p) not in hidden_ids]
+Muon(hidden, lr=0.1, weight_decay=0.01, momentum=0.95,
+     nesterov=True, ns_steps=5, adjust_lr_fn="original")
+AdamW(others, lr=0.01, weight_decay=0.01)</pre>
+      <p>Ajuste <code>"original"</code>: <span class="tex">\eta_{\text{ajustada}}=\eta\sqrt{\max(1,\,\text{linhas}/\text{colunas})}</span>, aplicado dentro do Muon a cada matriz. Diferente da taxa-base do grupo, que o código define pela agenda cosseno.</p>
+      <p>Versão verificada: torch 2.15.0 (CPU). Nela, <code>_adjust_lr</code> usa <code>math.sqrt(max(1, A / B))</code> para “original”, os coeficientes de Newton–Schulz padrão são (3,4445; −4,7750; 2,0315), e o AdamW usa os padrões <code>betas=(0,9; 0,999)</code> e <code>eps=1e-8</code>. O projeto declara <code>torch&gt;=2.9</code>; outras versões podem diferir em detalhes internos.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 23 =============================== -->
+<section class="slide" data-title="Treinamento em 225 passos">
+  <h2>Treinamento em <em>225 passos</em></h2>
+  <div class="cols cols-7-5" data-demo="cosine">
+    <div class="stack" style="gap:14px">
+      <svg class="chart" viewBox="0 0 760 330" data-cos-chart role="img" aria-label="Agenda cosseno: fator 1 no passo 1, 0,5 no passo 113 e 0 no passo 225."></svg>
+      <ol class="small" style="margin:0;padding-left:1.4em;columns:2;column-gap:36px;line-height:1.45">
+        <li>Sortear <span class="mono">min(128, N)</span> índices</li>
+        <li>Zerar gradientes</li>
+        <li>Forward do lote</li>
+        <li><span class="mono">cross_entropy</span></li>
+        <li><span class="mono">loss.backward()</span></li>
+        <li>Fator cosseno → taxas</li>
+        <li><span class="mono">step()</span> Muon + AdamW</li>
+        <li>Progresso na interface</li>
+      </ol>
+    </div>
+    <div class="stack" style="gap:16px">
+      <label class="field">Passo <span class="tex">t</span>: <output data-cos-out="t">1</output><input type="range" min="1" max="225" step="1" value="1" data-cos-t></label>
+      <div class="panel stack" style="gap:8px">
+        <div class="row" style="justify-content:space-between"><span>fator <span class="tex">c(t)</span></span><b class="mono" data-cos-out="c"></b></div>
+        <div class="row" style="justify-content:space-between"><span>taxa do grupo Muon</span><b class="mono" data-cos-out="m"></b></div>
+        <div class="row" style="justify-content:space-between"><span>taxa do grupo AdamW</span><b class="mono" data-cos-out="a"></b></div>
+        <div class="row tiny muted" style="justify-content:space-between"><span>W₁ dentro do Muon (×1,569)</span><b class="mono" data-cos-out="m1"></b></div>
+        <p class="small gold" data-cos-out="msg" aria-live="polite"></p>
+      </div>
+      <div class="formula tex display" style="font-size:24px">c(t)=\tfrac12\Big[1+\cos\Big(\pi\,\frac{t-1}{T-1}\Big)\Big],\ T=225</div>
+      <p class="small"><strong>Passo ≠ época.</strong> Cada passo sorteia um lote com reposição; com 7.382 linhas, 225 × 128 = 28.800 sorteios não percorrem o conjunto em ordem.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>O treino tem 225 passos. Em cada um: sorteia um lote, calcula a perda, faz backward e atualiza com Muon e AdamW. As taxas descem por uma curva cosseno: começam no valor base e chegam a zero no último passo. Não há warmup.</p>
+    <p>No passo 225 ainda há forward e backward, mas com taxa zero a atualização não muda os parâmetros.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <div class="tex display">\eta_M(t)=0{,}1\,c(t),\qquad \eta_A(t)=0{,}01\,c(t)</div>
+      <table class="t"><thead><tr><th class="num">Passo</th><th class="num">Fator</th><th class="num">Muon</th><th class="num">AdamW</th></tr></thead>
+      <tbody><tr><td class="num">1</td><td class="num">1</td><td class="num">0,1</td><td class="num">0,01</td></tr><tr><td class="num">113</td><td class="num">0,5</td><td class="num">0,05</td><td class="num">0,005</td></tr><tr><td class="num">225</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr></tbody></table>
+      <p>Constantes: <code>WIDTH=64, DEPTH=4, STEPS=225, BATCH=128, LR_MUON=0.1, LR_ADAMW=0.01, WEIGHT_DECAY=0.01, REAL_ONLY_THRESHOLD=200, SEED=0</code>.</p>
+      <p>Cada treino cria uma MLP nova após <code>torch.manual_seed(0)</code>; a amostragem usa um <code>torch.Generator</code> também com semente 0. A semente controla a aleatoriedade, mas resultados idênticos entre versões e plataformas não são garantidos.</p>
+      <p>A linha “W₁ dentro do Muon” é o ajuste interno por formato (slide 22), distinto da taxa do grupo.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 24 =============================== -->
+<section class="slide" data-title="Quando aprende e o que fica salvo">
+  <h2>Quando aprende e o que <em>fica salvo</em></h2>
+  <div class="cols cols-5-7">
+    <div class="stack" style="gap:18px">
+      <h3>O treino acontece quando</h3>
+      <ul class="dots small">
+        <li>o jogo abre sem um modelo válido;</li>
+        <li>o jogador clica em <strong>Treinar neurônio</strong>;</li>
+        <li>completam-se <strong>10 partidas</strong>, ao clicar em Jogar de novo ou Menu.</li>
+      </ul>
+      <div class="panel stack" style="gap:8px">
+        <p class="small">Cada rodada <strong>grava</strong> dados, mas os pesos só mudam em um treino.</p>
+        <p class="small">Todo treino <strong>recomeça do zero</strong>, com a regra de dados vigente.</p>
+        <p class="small muted">Roda numa thread de fundo; a tela mostra “Passo n / 225”.</p>
+      </div>
+    </div>
+    <div class="stack" style="gap:16px">
+      <figure class="shot">
+        <img src="assets/game/training.webp" width="1280" height="720" loading="lazy" alt="Tela de treino: título Primeiro treino (dados falsos), esquema da rede 26 entradas, 64, 64, 64, 3 golpes, barra de progresso no Passo 90 / 225.">
+        <figcaption><span class="tag real">Captura real</span> Primeiro treino de uma pasta de dados vazia, no passo 90 de 225.</figcaption>
+      </figure>
+      <div class="panel tight">
+        <p class="small"><span class="mono gold">dados/modelo.pt</span> guarda <span class="mono tiny">version, input_size, width, depth, state_dict, meta</span>. Sem estado dos otimizadores.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Jogar não muda os pesos na hora: cada rodada vira uma linha de CSV. A rede só muda quando um treino roda, e cada treino começa uma rede nova, do zero, com todos os dados selecionados pela regra.</p>
+    <p>Durante a partida, as previsões mudam porque as entradas mudam, não porque a rede aprendeu entre uma rodada e outra.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <ul>
+        <li><code>save_model()</code> grava um <code>.tmp</code> e troca com <code>os.replace</code>: uma queda no meio não deixa arquivo pela metade.</li>
+        <li><code>load_model()</code> usa <code>weights_only=True</code>, confere versão, tamanho de entrada, largura e profundidade, e devolve <code>None</code> se o arquivo estiver ausente, corrompido ou incompatível (o jogo então retreina).</li>
+        <li>Após treino ou carga, o modelo entra em <code>eval()</code>; a inferência usa <code>torch.no_grad()</code>. Como a MLP não tem dropout nem batch norm, <code>eval()</code> não muda o cálculo dela.</li>
+        <li><code>meta</code>: data do treino, quantidade de sintéticos/reais, se usou sintéticos, acurácia de treino, contagem de classes, duração.</li>
+        <li>O checkpoint serve para inferência, não para continuar treinando: sem estado do otimizador.</li>
+      </ul>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== 25 =============================== -->
+<section class="slide" data-title="O que podemos e não podemos concluir">
+  <h2>O que podemos e <em>não podemos</em> concluir</h2>
+  <div class="stepper stack grow" data-stepper="closing" data-primary style="gap:20px">
+    <div class="cols cols-7-5" style="gap:40px;flex:none">
+      <div class="cols cols-2" style="gap:28px">
+        <div class="stack" style="gap:10px">
+          <h3 style="font-size:28px">Podemos dizer</h3>
+          <ul class="dots tiny">
+            <li>A rede estima P(próximo golpe | 3 rodadas + vidas).</li>
+            <li>A IA joga o contra-golpe de uma previsão sorteada.</li>
+            <li>O aprendizado é supervisionado, com retreino do zero.</li>
+          </ul>
+        </div>
+        <div class="stack" style="gap:10px">
+          <h3 style="font-size:28px">Não podemos dizer</h3>
+          <ul class="dots tiny">
+            <li>Que generaliza: a acurácia da tela é medida nos dados de treino.</li>
+            <li>Que acurácia é taxa de vitória (argmax ≠ sorteio + contra-golpe).</li>
+            <li>Que as probabilidades são calibradas.</li>
+          </ul>
+        </div>
+      </div>
+      <figure class="shot" style="max-width:470px;justify-self:end">
+        <img src="assets/game/training-done.webp" width="1280" height="720" loading="lazy" alt="Tela de treino concluído: Pronto! Acurácia no treino: 57%, rounds reais: 0, usou falsos: sim; botões Lutar e Menu.">
+        <figcaption><span class="tag real">Captura real</span> 57% = acurácia de treino de um treino só com sintéticos (pasta temporária, 26/11/2026). Não mede generalização.</figcaption>
+      </figure>
+    </div>
+    <div class="stack" style="gap:12px">
+      <div class="flow compact" data-from="1">
+        <div class="box tight-box" data-at="1"><b style="font-size:22px">Contexto</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">26 entradas</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">Ocultas</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">Logits</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">Probabilidades</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">Previsão sorteada</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="1"><b style="font-size:22px">Contra-golpe</b></div>
+      </div>
+      <div class="flow compact" data-from="2">
+        <div class="box" data-at="2"><b style="font-size:22px">Golpe observado</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="2"><b style="font-size:22px">Exemplo rotulado</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="2"><b style="font-size:22px">Perda</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="2"><b style="font-size:22px">Gradientes</b></div><div class="arrow"><svg class="icon"><use href="#i-arrow"/></svg></div>
+        <div class="box" data-at="2"><b style="font-size:22px">Atualização dos parâmetros</b></div>
+      </div>
+    </div>
+    <div class="stepper-bar" data-bar></div>
+    <ol class="step-captions">
+      <li>Limites honestos do que foi medido.</li>
+      <li>Inferência e decisão: o caminho de cada rodada.</li>
+      <li>Aprendizagem: o caminho de volta, em cada treino.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <h3>Fala</h3>
+    <p>Fechando: a rede estima a distribuição do próximo golpe a partir das três últimas rodadas e das vidas; o jogo sorteia uma previsão e joga o contra-golpe.</p>
+    <p>O que não podemos afirmar: a acurácia exibida é de treino, nos mesmos exemplos usados para treinar. Ela não mede generalização e não é taxa de vitória.</p>
+    <p>Retomando o percurso: contexto, 26 entradas, camadas ocultas, logits, probabilidades, previsão sorteada, contra-golpe. E na outra direção: golpe observado, exemplo rotulado, perda, gradientes, atualização. Inferência, decisão do jogo e aprendizagem são três coisas diferentes.</p>
+    <div class="study">
+      <h3>Aprofundamento</h3>
+      <p>A acurácia final é a média simples sobre as linhas usadas, não ponderada pela distribuição de amostragem: grupos maiores dominam a métrica. Com só sintéticos, os 57% medem quão bem a rede reproduz os hábitos do gerador nos mesmos dados.</p>
+      <p>Se um jogador escolhe uniformemente e independente do contexto, não há padrão a explorar: a distribuição ideal é uniforme.</p>
+      <p><strong>Trabalho futuro</strong> (não implementado): separar partidas para avaliação, usar corte temporal, comparar com a previsão uniforme e medir taxa de vitória separadamente.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- =============================== A1 =============================== -->
+<section class="slide scroll" data-appendix="A1" data-title="Mapa das funções">
+  <h2>Apêndice A1 · <em>Mapa das funções</em></h2>
+  <div class="table-wrap">
+  <table class="t" style="font-size:20px;width:100%">
+    <thead><tr><th>Função / classe</th><th>Arquivo : linha</th><th>Responsabilidade</th></tr></thead>
+    <tbody>
+      <tr><td><code>_one_hot</code></td><td class="mono">sumo/neuronio.py:44</td><td>Codificar um golpe em quatro posições</td></tr>
+      <tr><td><code>encode</code></td><td class="mono">sumo/neuronio.py:48</td><td>Construir as 26 características</td></tr>
+      <tr><td><code>row_to_example</code></td><td class="mono">sumo/neuronio.py:55</td><td>Transformar linha do CSV em entrada e alvo</td></tr>
+      <tr><td><code>MLP.__init__</code></td><td class="mono">sumo/neuronio.py:67</td><td>Construir e inicializar as quatro camadas</td></tr>
+      <tr><td><code>MLP.forward</code></td><td class="mono">sumo/neuronio.py:78</td><td>Produzir logits a partir das entradas</td></tr>
+      <tr><td><code>build_training_set</code></td><td class="mono">sumo/neuronio.py:85</td><td>Selecionar exemplos e pesos de sorteio</td></tr>
+      <tr><td><code>_cosine</code></td><td class="mono">sumo/neuronio.py:104</td><td>Multiplicador da taxa de aprendizado</td></tr>
+      <tr><td><code>train_model</code></td><td class="mono">sumo/neuronio.py:110</td><td>Treinamento completo e metadados</td></tr>
+      <tr><td><code>save_model</code> / <code>load_model</code></td><td class="mono">sumo/neuronio.py:158 / 167</td><td>Persistência atômica / carga com verificação</td></tr>
+      <tr><td><code>predict_proba</code></td><td class="mono">sumo/neuronio.py:186</td><td>Probabilidades dos golpes humanos</td></tr>
+      <tr><td><code>choose_ai_action</code></td><td class="mono">sumo/neuronio.py:195</td><td>Sorteio de previsão e contra-golpe</td></tr>
+      <tr><td><code>counter</code> / <code>round_result</code></td><td class="mono">sumo/regras.py:27 / 33</td><td>Golpe que vence / resultado da rodada</td></tr>
+      <tr><td><code>RoundContext</code></td><td class="mono">sumo/regras.py:42</td><td>Contexto anterior à rodada</td></tr>
+      <tr><td><code>Match.context</code> / <code>Match.play</code></td><td class="mono">sumo/regras.py:77 / 81</td><td>Contexto; resultado, vidas e linha de dados</td></tr>
+      <tr><td><code>ativacao</code> / <code>inicializar</code></td><td class="mono">desafio2/…Cesario.py:16 / 22</td><td>0,5 × tanh / ortogonal com ganho, vieses zero</td></tr>
+      <tr><td><code>generate_fake_rows</code></td><td class="mono">sumo/gerar_dados_falsos.py:44</td><td>300 partidas sintéticas, semente 0</td></tr>
+      <tr><td><code>enter_choosing</code> / <code>on_choose</code></td><td class="mono">sumo/jogo.py:163 / 170</td><td>IA decide antes / recebe o golpe humano</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="tiny muted">Linhas conferidas na cópia de trabalho do projeto em 26/11/2026; podem mudar em versões futuras.</p>
+  <aside class="notes"><h3>Uso</h3><p>Referência para responder perguntas apontando o código. As linhas de <code>jogo.py</code> são da cópia de trabalho (com alterações ainda não commitadas no repositório acadêmico).</p></aside>
+</section>
+
+<!-- =============================== A2 =============================== -->
+<section class="slide scroll" data-appendix="A2" data-title="Fórmulas da retropropagação">
+  <h2>Apêndice A2 · <em>Fórmulas</em> do treino</h2>
+  <div class="cols cols-2" style="gap:40px;align-content:start">
+    <div class="stack" style="gap:6px">
+      <h3>Forward (por exemplo)</h3>
+      <div class="tex display">z^{(\ell)}=W^{(\ell)}h^{(\ell-1)}+b^{(\ell)},\quad h^{(0)}=x</div>
+      <div class="tex display">h^{(\ell)}=0{,}5\tanh\big(z^{(\ell)}\big),\quad \ell=1,2,3</div>
+      <div class="tex display">z^{(4)}=W^{(4)}h^{(3)}+b^{(4)}\ \ \text{(logits)}</div>
+      <div class="tex display">p_k=\frac{e^{z^{(4)}_k}}{\sum_j e^{z^{(4)}_j}}</div>
+      <h3 style="margin-top:14px">Perda</h3>
+      <div class="tex display">L=-\ln p_y,\qquad L_{\text{lote}}=-\frac1B\sum_{n=1}^{B}\ln p_{n,y_n}</div>
+    </div>
+    <div class="stack" style="gap:6px">
+      <h3>Backward</h3>
+      <div class="tex display">\delta^{(4)}=\frac{\partial L}{\partial z^{(4)}}=p-e_y</div>
+      <div class="tex display">\delta^{(\ell)}=\big(W^{(\ell+1)\top}\delta^{(\ell+1)}\big)\odot 0{,}5\big(1-\tanh^2 z^{(\ell)}\big)</div>
+      <div class="tex display">\frac{\partial L}{\partial W^{(\ell)}}=\delta^{(\ell)}h^{(\ell-1)\top},\qquad \frac{\partial L}{\partial b^{(\ell)}}=\delta^{(\ell)}</div>
+      <h3 style="margin-top:14px">Agenda</h3>
+      <div class="tex display">c(t)=\tfrac12\big[1+\cos\big(\pi\tfrac{t-1}{T-1}\big)\big],\ \ \eta_M=0{,}1\,c,\ \ \eta_A=0{,}01\,c</div>
+      <div class="tex display">\text{Muon "original"}:\ \eta\sqrt{\max(1,\text{linhas}/\text{colunas})}</div>
+      <p class="tiny muted"><span class="tex">e_y</span>: vetor one-hot da classe correta. No lote, as contribuições são promediadas (fator <span class="tex">1/B</span>).</p>
+    </div>
+  </div>
+  <aside class="notes"><h3>Uso</h3><p>Fórmulas completas em convenção de vetores coluna, por exemplo. O PyTorch calcula tudo isso com autograd em <code>loss.backward()</code>.</p></aside>
+</section>
+
+<!-- =============================== A3 =============================== -->
+<section class="slide scroll" data-appendix="A3" data-title="Inicialização e otimizadores em detalhe">
+  <h2>Apêndice A3 · <em>Inicialização e otimizadores</em></h2>
+  <div class="cols cols-2" style="gap:40px;align-content:start">
+    <div class="stack" style="gap:12px">
+      <h3>Inicialização (Desafio 2)</h3>
+      <ul class="dots small">
+        <li><code>orthogonal_(W, gain)</code> e <code>b.zero_()</code> para as quatro camadas.</li>
+        <li>Fator retangular <span class="tex">r=\sqrt{\max(\mathit{fan}_{in},\mathit{fan}_{out})/\mathit{fan}_{in}}</span>: na 1ª camada, <span class="tex">\sqrt{64/26}\approx1{,}569</span>.</li>
+        <li>Ganhos: 0,5·r ≈ 0,7845 (1ª); 2,2 (2ª e 3ª); 2·r = 2,0 (saída, r = 1 pois 64 ≥ 3).</li>
+        <li>Comentário do código: com matriz retangular ortogonal, a norma quadrática média das linhas é <span class="tex">\min(\mathit{fan}_{in},\mathit{fan}_{out})/\mathit{fan}_{out}</span>; o fator compensa projeções de entrada estreitas.</li>
+        <li>Verificado: em W₂ inicial, <span class="tex">WW^\top</span> tem diagonal 4,84 = 2,2².</li>
+      </ul>
+    </div>
+    <div class="stack" style="gap:12px">
+      <h3>Otimizadores (torch 2.15.0)</h3>
+      <ul class="dots small">
+        <li><strong>Muon</strong> em W₁, W₂, W₃: lr 0,1·c(t); weight_decay 0,01; momentum 0,95; Nesterov; 5 iterações Newton–Schulz com coeficientes (3,4445; −4,7750; 2,0315); ajuste “original”.</li>
+        <li><strong>AdamW</strong> em W₄, b₁…b₄: lr 0,01·c(t); weight_decay 0,01; betas (0,9; 0,999); eps 1e−8 (padrões).</li>
+        <li>A taxa de cada grupo é sobrescrita a cada passo: <code>group["lr"] = base_lr * factor</code>.</li>
+        <li>Todos os vieses recebem o weight decay do grupo AdamW nesta implementação.</li>
+        <li>Detalhes internos (por exemplo, como o weight decay é aplicado no Muon) dependem da versão do PyTorch: confira o código da versão instalada.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes"><h3>Uso</h3><p>Consultado na versão instalada no ambiente do jogo (torch 2.15.0+cpu). Documentação estável e código <code>main</code> podem mudar.</p></aside>
+</section>
+
+<!-- =============================== A4 =============================== -->
+<section class="slide scroll" data-appendix="A4" data-title="Perguntas do professor">
+  <h2>Apêndice A4 · <em>Perguntas</em> prováveis</h2>
+  <div class="cols cols-2" style="gap:40px;align-content:start">
+    <div>
+      <details class="qa"><summary>É um neurônio ou uma rede?</summary><p>Uma rede MLP. “Neurônio” é o nome informal usado pelo jogo.</p></details>
+      <details class="qa"><summary>Quantas camadas?</summary><p>Quatro camadas treináveis: três ocultas e uma saída. A entrada tem 26 características.</p></details>
+      <details class="qa"><summary>Há memória?</summary><p>Há histórico explícito na entrada (3 rodadas), mas não estado recorrente. A arquitetura é feedforward.</p></details>
+      <details class="qa"><summary>É aprendizado por reforço?</summary><p>Não. O alvo supervisionado é a próxima ação humana observada, não uma recompensa de vitória.</p></details>
+      <details class="qa"><summary>A IA sabe qual golpe foi apertado?</summary><p>Não. A ação dela é definida em <code>enter_choosing()</code>, antes de <code>on_choose()</code> receber a escolha atual.</p></details>
+      <details class="qa"><summary>Aprende depois de cada golpe?</summary><p>Registra exemplos a cada rodada, mas atualiza pesos apenas nos treinamentos acionados.</p></details>
+      <details class="qa"><summary>O treino continua do checkpoint?</summary><p>Não. Cada treinamento cria uma MLP nova. O checkpoint serve para carregar o modelo de inferência.</p></details>
+    </div>
+    <div>
+      <details class="qa"><summary>A métrica da tela mede generalização?</summary><p>Não. <code>train_accuracy</code> é calculada nos mesmos exemplos usados no treino; não há validação/teste separados.</p></details>
+      <details class="qa"><summary>A métrica usa o equilíbrio 50/50?</summary><p>Não. É média simples sobre as linhas usadas; grupos maiores podem dominar.</p></details>
+      <details class="qa"><summary>Acurácia é taxa de vitória?</summary><p>Não. A métrica usa argmax; o jogo sorteia a previsão e aplica o contra-golpe.</p></details>
+      <details class="qa"><summary>Por que largura 64?</summary><p>Reduzida da largura 256 do Desafio 3 para diminuir a capacidade diante de menos exemplos. Justificativa de projeto, não prova de otimalidade.</p></details>
+      <details class="qa"><summary>Prevê um jogador perfeitamente aleatório?</summary><p>Se a ação for uniforme e independente do contexto, não há padrão; a distribuição ideal é uniforme.</p></details>
+      <details class="qa"><summary>As probabilidades são confiança comprovada?</summary><p>Não há avaliação de calibração nesta implementação.</p></details>
+      <details class="qa"><summary>O sorteio torna a política ótima?</summary><p>Não. Introduz variação; não há prova de otimalidade ou invulnerabilidade.</p></details>
+      <details class="qa"><summary>O que melhoraria a avaliação?</summary><p>Trabalho futuro: separar partidas para avaliação, corte temporal, comparar com a previsão uniforme e medir taxa de vitória separadamente. Nada disso está implementado.</p></details>
+    </div>
+  </div>
+  <aside class="notes"><h3>Uso</h3><p>Clique numa pergunta para abrir a resposta curta. O modo de estudo mantém as respostas visíveis nas notas dos slides correspondentes.</p></aside>
+</section>
+
+<!-- =============================== A5 =============================== -->
+<section class="slide scroll" data-appendix="A5" data-title="Fontes, arquivos e imagens">
+  <h2>Apêndice A5 · <em>Fontes, arquivos e imagens</em></h2>
+  <div class="cols cols-2" style="gap:40px;align-content:start">
+    <div class="stack" style="gap:12px">
+      <h3>Arquivos do projeto analisados</h3>
+      <p class="mono small" style="line-height:1.6;max-width:none">sumo/neuronio.py · sumo/regras.py · sumo/jogo.py · sumo/visuais.py · sumo/gerar_dados_falsos.py · sumo/dados_io.py · sumo/pyproject.toml · desafio2/desafio2_Leandro_Marques_Miguel_Cesario.py</p>
+      <p class="small">Ambiente verificado: Python 3.12, torch 2.15.0+cpu, pygame 2.6.1. O projeto declara <code>torch&gt;=2.9</code>.</p>
+      <h3 style="margin-top:8px">Documentação oficial</h3>
+      <ul class="dots small">
+        <li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html" rel="noopener">torch.nn.CrossEntropyLoss</a></li>
+        <li><a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.Muon.html" rel="noopener">torch.optim.Muon</a></li>
+        <li><a href="https://github.com/pytorch/pytorch/blob/main/torch/optim/_muon.py" rel="noopener">Implementação do Muon (torch/optim/_muon.py)</a></li>
+      </ul>
+    </div>
+    <div class="stack" style="gap:12px">
+      <h3>Como as imagens foram obtidas</h3>
+      <ul class="dots small">
+        <li>Todas as capturas são quadros 1280 × 720 desenhados pelo próprio código do jogo (driver de vídeo SDL “dummy”, sem janela), salvos de <code>Game.screen</code>.</li>
+        <li>Dados redirecionados com <code>SUMO_DATA_DIR</code> para uma pasta temporária: nenhum dado real de partidas foi usado ou publicado.</li>
+        <li>Rodadas jogadas por script. Para obter cada confronto ilustrado, o script repetiu o sorteio da IA com outras sementes no mesmo contexto; probabilidades e treino exibidos são saídas reais do modelo daquele momento, treinado só com dados sintéticos.</li>
+        <li>Diagramas, gráficos e demonstrações são vetoriais e calculados no navegador com as fórmulas do código.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes"><h3>Uso</h3><p>O script de captura está em <code>tools/capture_game.py</code> no repositório desta apresentação.</p></aside>
+</section>
+
+    </div>
+  </main>
+
+  <aside class="notes-panel" id="notes" aria-label="Notas do apresentador" tabindex="-1">
+    <p class="notes-mode" id="notes-mode"></p>
+    <div id="notes-body"></div>
+  </aside>
+
+  <footer class="footbar">
+    <button class="tbtn navbtn" id="btn-prev" type="button" aria-label="Slide anterior"><svg class="icon"><use href="#i-prev"/></svg></button>
+    <div class="progress" role="progressbar" aria-label="Progresso da apresentação" aria-valuemin="1" aria-valuemax="30" aria-valuenow="1" id="progress"><i></i></div>
+    <span class="foot-title" id="foot-title"></span>
+    <button class="tbtn navbtn" id="btn-next" type="button" aria-label="Próximo slide"><svg class="icon"><use href="#i-next"/></svg></button>
+  </footer>
+</div>
+
+<div class="sr-only" aria-live="polite" id="announcer"></div>
+
+<dialog class="sheet" id="toc" aria-labelledby="toc-title">
+  <div class="sheet-head"><h2 id="toc-title">Sumário</h2><button class="tbtn navbtn" type="button" data-close aria-label="Fechar sumário"><svg class="icon"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-body"><ol class="toc-list" id="toc-list"></ol></div>
+</dialog>
+
+<dialog class="sheet" id="help" aria-labelledby="help-title" style="width:min(640px,94vw)">
+  <div class="sheet-head"><h2 id="help-title">Controles</h2><button class="tbtn navbtn" type="button" data-close aria-label="Fechar"><svg class="icon"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-body keys">
+    <kbd>→ · Espaço · PgDn</kbd><span>Avança: primeiro os passos da animação do slide, depois o próximo slide</span>
+    <kbd>←  · PgUp</kbd><span>Volta um passo ou um slide</span>
+    <kbd>Shift + → / ←</kbd><span>Pula direto para o próximo / anterior slide</span>
+    <kbd>Home · End</kbd><span>Primeiro / último slide</span>
+    <kbd>P</kbd><span>Reproduz / pausa a animação do slide</span>
+    <kbd>R</kbd><span>Reinicia a animação do slide</span>
+    <kbd>T</kbd><span>Sumário</span>
+    <kbd>N</kbd><span>Notas do apresentador</span>
+    <kbd>E</kbd><span>Modo de estudo (notas com aprofundamento)</span>
+    <kbd>F</kbd><span>Tela cheia</span>
+    <kbd>?</kbd><span>Esta ajuda</span>
+    <span class="muted" style="grid-column:1/-1">Atalhos não funcionam enquanto um controle de formulário (campo, seletor, controle deslizante) está em foco: use Tab ou Esc para sair dele.</span>
+  </div>
+</dialog>
+
+<script src="assets/vendor/katex/katex.min.js" defer></script>
+<script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
