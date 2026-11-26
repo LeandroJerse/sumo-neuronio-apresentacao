@@ -41,6 +41,9 @@ export class Deck {
     this.setStudy(storageGet("deck-study") === "1", false);
     this.setNotes(storageGet("deck-notes") === "1" || this.study, false);
     window.addEventListener("resize", () => this.fit());
+    // Some browsers settle the fullscreen size after the resize event; refit on every size change.
+    document.addEventListener("fullscreenchange", () => requestAnimationFrame(() => this.fit()));
+    if ("ResizeObserver" in window) new ResizeObserver(() => this.fit()).observe(this.viewport);
     window.addEventListener("hashchange", () => this.fromHash());
     window.addEventListener("beforeprint", () => this.beforePrint());
     window.addEventListener("afterprint", () => this.afterPrint());
